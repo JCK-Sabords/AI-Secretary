@@ -21,22 +21,41 @@ $ErrorActionPreference = 'Stop'
 # clone ailleurs.
 $racineDepot = $PSScriptRoot
 $cible = Join-Path $racineDepot 'demarrer.cmd'
+$vbs = Join-Path $racineDepot 'outils\lancer-sans-fenetre.vbs'
 
 if (-not (Test-Path $cible)) {
     Write-Error "Fichier introuvable : $cible (demarrer.cmd doit se trouver a la racine du depot, a cote de ce script)."
+    exit 1
+}
+if (-not (Test-Path $vbs)) {
+    Write-Error "Fichier introuvable : $vbs (outils\lancer-sans-fenetre.vbs doit accompagner ce script)."
     exit 1
 }
 
 $bureau = [Environment]::GetFolderPath('Desktop')
 $raccourci = Join-Path $bureau 'Secretariat particulier.lnk'
 
+# Le raccourci ne vise pas demarrer.cmd directement, il passe par wscript.exe.
+# Deux raisons, et la premiere seule suffirait :
+#
+# 1. Windows refuse d'epingler a la barre des taches un raccourci dont la cible
+#    est un .cmd : le menu contextuel ne propose tout simplement pas l'option
+#    (verifie en listant les verbes du raccourci, l'epinglage n'y figurait pas).
+#    Vise un executable, il devient epinglable comme n'importe quelle
+#    application.
+# 2. wscript.exe n'a pas de console, et le script qu'il lance demarre a son tour
+#    demarrer.cmd avec un style de fenetre masque : plus de fenetre noire au
+#    lancement. Le tableau de bord s'ouvre dans le navigateur, qui est la vraie
+#    interface ; la console n'apportait que du bruit. En cas de probleme, le
+#    journal reste lisible dans data\history\serveur.log.
 $wsh = New-Object -ComObject WScript.Shell
 $lnk = $wsh.CreateShortcut($raccourci)
-$lnk.TargetPath = $cible
+$lnk.TargetPath = Join-Path $env:SystemRoot 'System32\wscript.exe'
+$lnk.Arguments = '"{0}" "{1}" "{2}"' -f $vbs, $racineDepot, $cible
 $lnk.WorkingDirectory = $racineDepot
-# Sans icone propre, Windows affiche celle, generique, des fichiers .cmd.
-# Celle-ci est produite par npm run icone et versionnee : un poste qui
-# clone le depot la trouve deja prete.
+# Sans icone propre, Windows afficherait celle de wscript.exe. Celle-ci est
+# produite par npm run icone et versionnee : un poste qui clone le depot la
+# trouve deja prete.
 $icone = Join-Path $racineDepot 'web\secretariat.ico'
 if (Test-Path $icone) { $lnk.IconLocation = "$icone,0" } else { $lnk.IconLocation = $cible }
 $lnk.Description = 'Secretariat particulier : demarre le serveur local et ouvre le tableau de bord.'
@@ -47,14 +66,24 @@ if (-not (Test-Path $raccourci)) {
     exit 1
 }
 
-# Relecture pour confirmer que la cible et le repertoire de travail sont
-# bien ceux attendus, jamais suppose sur la seule foi de Save().
+# Relecture pour confirmer que la cible, les arguments et le repertoire de
+# travail sont bien ceux attendus, jamais suppose sur la seule foi de Save().
 $verif = $wsh.CreateShortcut($raccourci)
-if ($verif.TargetPath -ne $cible -or $verif.WorkingDirectory -ne $racineDepot) {
+$attendue = Join-Path $env:SystemRoot 'System32\wscript.exe'
+if ($verif.TargetPath -ne $attendue -or $verif.WorkingDirectory -ne $racineDepot) {
     Write-Error "Raccourci cree mais incorrect. Cible lue : $($verif.TargetPath) ; repertoire lu : $($verif.WorkingDirectory)"
+    exit 1
+}
+if ($verif.Arguments -notlike "*$cible*") {
+    Write-Error "Raccourci cree mais ses arguments ne designent pas demarrer.cmd : $($verif.Arguments)"
     exit 1
 }
 
 Write-Host "Raccourci installe : $raccourci"
-Write-Host "  Cible             : $($verif.TargetPath)"
+Write-Host "  Cible                 : $($verif.TargetPath)"
+Write-Host "  Arguments             : $($verif.Arguments)"
 Write-Host "  Repertoire de travail : $($verif.WorkingDirectory)"
+Write-Host ''
+Write-Host "Pour l'epingler a la barre des taches : clic droit sur le raccourci,"
+Write-Host "puis « Epingler a la barre des taches ». Windows interdit de le faire"
+Write-Host 'par programme depuis Windows 10, ce geste reste donc manuel.'

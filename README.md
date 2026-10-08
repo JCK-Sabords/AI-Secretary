@@ -130,8 +130,8 @@ modification des fichiers source, et redemarre le serveur. Node chargeant ses mo
 fois pour toutes, un serveur lance avant une mise a jour continuerait sinon d'executer
 l'ancienne version sans que rien ne le signale.
 
-Un raccourci Bureau nomme « Secretariat particulier » (pointant sur `demarrer.cmd`, a la racine
-du depot) fait les quatre choses suivantes en un double-clic : il verifie l'etat du port 5556 en
+Un raccourci Bureau nomme « Secretariat particulier » fait les quatre choses suivantes en un
+double-clic : il verifie l'etat du port 5556 en
 interrogeant `/api/etat` et en cherchant la cle `today` dans la reponse (une simple connexion
 TCP reussie ne suffit pas a prouver que c'est bien notre serveur qui repond, un autre programme
 pourrait occuper ce port), puis distingue trois cas : rien n'ecoute (demarre le serveur, attend
@@ -158,6 +158,18 @@ powershell -ExecutionPolicy Bypass -File installer-raccourci.ps1
 Le script se base uniquement sur son propre emplacement (jamais un chemin fixe) pour retrouver
 `demarrer.cmd` et poser le raccourci, quel que soit l'endroit ou le depot se trouve sur votre
 poste. Si ce raccourci est supprime ou que le depot est deplace, relancer simplement ce script.
+
+Le raccourci ne vise pas `demarrer.cmd` directement : il passe par `wscript.exe`, qui lance
+`outils/lancer-sans-fenetre.vbs`. Windows refuse d'epingler a la barre des taches un raccourci
+dont la cible est un `.cmd` (le menu contextuel ne propose tout simplement pas l'option) ;
+visant un executable, il s'epingle comme n'importe quelle application. Accessoirement, plus
+aucune fenetre noire n'apparait au lancement : le tableau de bord s'ouvre dans le navigateur,
+qui est la vraie interface, et les messages du serveur restent lisibles dans
+`data/history/serveur.log`.
+
+L'epinglage lui-meme reste manuel : Windows l'interdit par programme depuis Windows 10. Clic
+droit sur le raccourci, puis « Epingler a la barre des taches ». A defaut, le glisser sur la
+barre des taches produit le meme resultat.
 
 ## La tache planifiee du mardi
 

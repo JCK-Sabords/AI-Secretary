@@ -1214,3 +1214,30 @@ risque de confusion n'existe pas, les numeros de tache n'etant jamais reattribue
 silencieusement les estimations : le calcul aboutissait, l'appel durait ses douze secondes,
 et zero pourcentage en sortait. Ce module a donc son propre extracteur, et un test le
 distingue de celui de la dictee.
+
+## Iteration 44 : le raccourci devient epinglable a la barre des taches
+
+Le raccourci Bureau visait `demarrer.cmd` directement. Windows refuse d'epingler a la barre
+des taches un raccourci dont la cible est un `.cmd` : constate en listant les verbes du menu
+contextuel du raccourci, aucune option d'epinglage n'y figurait, pas meme pour le menu
+Demarrer.
+
+Il vise desormais `wscript.exe`, qui lance `outils/lancer-sans-fenetre.vbs`, lequel lance
+`demarrer.cmd`. Le raccourci est alors vu comme une application : apres le changement,
+« Epingler au menu Demarrer » apparait, ce qui n'etait pas le cas avant.
+
+Deux effets, dont le second n'etait pas recherche mais est bienvenu : plus aucune fenetre de
+commandes n'apparait au lancement, `wscript.exe` n'ayant pas de console et le script lancant
+son fils avec un style de fenetre masque. Le tableau de bord s'ouvre dans le navigateur, qui
+est la vraie interface ; la console n'apportait que du bruit, et les messages du serveur
+restent lisibles dans `data/history/serveur.log`.
+
+Verifie en declenchant le raccourci avec sa cible et ses arguments reels, serveur arrete au
+prealable : le serveur demarre et `/api/etat` repond 200.
+
+L'epinglage lui-meme reste un geste manuel, Windows l'interdisant par programme depuis
+Windows 10. Le script le rappelle en fin d'installation.
+
+Le script verifie maintenant aussi ses arguments a la relecture, et plus seulement sa cible :
+un raccourci pointant sur `wscript.exe` sans argument serait reste valide a ses yeux tout en
+ne lancant rien.
