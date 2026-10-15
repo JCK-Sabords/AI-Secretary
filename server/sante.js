@@ -53,12 +53,32 @@ async function etatBeeper(deps) {
 // rien, n envoie rien, ne lance jamais le vrai aller-retour (voir testerClaude
 // plus bas pour celui-ci). deps.resoudreBinaireClaude et deps.executerAuthStatus
 // permettent aux tests de ne jamais toucher au vrai binaire.
+// Decide, a partir du resultat brut d'execFile, s'il y a une sortie exploitable
+// ou un echec. Isolee du lancement de processus pour etre verifiable sans en
+// lancer aucun : c'est ici que vivait le defaut, pas dans l'appel lui-meme.
+//
+// `claude auth status` sort en code 1 quand la session n'est pas valide, tout en
+// ecrivant sur stdout le JSON qui le dit ({"loggedIn": false, ...}). Rejeter sur
+// le seul code de retour ecartait donc exactement le cas que ce controle existe
+// pour reconnaitre : la pastille affichait « controle Claude en echec : Command
+// failed » au lieu de « Claude n'est pas connecte », et le message utile, ecrit
+// plus bas, etait inatteignable. Constate le 2026-10-15, session OAuth expiree.
+//
+// Une sortie vide reste un echec : binaire absent, delai depasse, ou plantage
+// avant d'avoir rien ecrit. L'appelant les traduit a part.
+function interpreterSortieAuth(err, stdout) {
+  const texte = String(stdout == null ? '' : stdout).trim();
+  if (err && texte === '') return {erreur: err};
+  return {texte};
+}
+
 function executerAuthStatusReel(binaire) {
   return new Promise((resolve, reject) => {
     execFile(binaire, ['auth', 'status'], {timeout: DELAI_AUTH_MS, windowsHide: true},
       (err, stdout) => {
-        if (err) return reject(err);
-        resolve(String(stdout == null ? '' : stdout).trim());
+        const lu = interpreterSortieAuth(err, stdout);
+        if (lu.erreur) return reject(lu.erreur);
+        resolve(lu.texte);
       });
   });
 }
@@ -100,8 +120,14 @@ async function etatClaude(deps) {
   }
 
   if (!data || typeof data !== 'object' || !data.loggedIn) {
+    // La commande est donnee telle qu'elle doit etre tapee, verifiee dans
+    // `claude auth --help` de la version installee. La version precedente de ce
+    // message indiquait « lancer claude puis /login », qui demande d'ouvrir une
+    // session interactive pour y taper une commande interne : plus long, et
+    // impossible a copier-coller.
     return {ok: false, etat: 'deconnecte',
-      detail: "Claude n'est pas connecte : lancer claude dans un terminal et executer /login"};
+      detail: "Claude n'est pas connecte, la session a expire ou n'a jamais ete " +
+        'ouverte : executer claude auth login dans un terminal'};
   }
 
   const abonnement = typeof data.subscriptionType === 'string' && data.subscriptionType
@@ -187,4 +213,4 @@ async function testerClaude(ctx) {
   }
 }
 
-module.exports = {etatBeeper, etatClaude, testerClaude};
+module.exports = {etatBeeper, etatClaude, testerClaude, interpreterSortieAuth};

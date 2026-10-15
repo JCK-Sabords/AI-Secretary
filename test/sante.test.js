@@ -142,3 +142,56 @@ test('etatClaude renvoie l etat erreur sur un echec inattendu du controle, sans 
   assert.strictEqual(r.ok, false);
   assert.strictEqual(r.etat, 'erreur');
 });
+
+/* ---------- code de retour non nul mais sortie exploitable ---------- */
+
+// Defaut constate le 2026-10-15, session OAuth expiree. `claude auth status`
+// sort en code 1 quand la session n'est pas valide, tout en ecrivant sur stdout
+// le JSON qui le dit. execFile rejetant sur le seul code de retour, le controle
+// tombait dans sa branche d'erreur generique et la pastille affichait
+// « controle Claude en echec : Command failed ». Le message utile, qui existe
+// pourtant juste en dessous, etait inatteignable : le controle ratait exactement
+// le cas pour lequel il avait ete ecrit.
+//
+// La decision est isolee dans interpreterSortieAuth, justement pour etre
+// verifiable ici sans lancer de processus. Les autres tests de ce fichier
+// injectent un faux lecteur et ne traversent donc pas cette branche.
+
+test('une sortie exploitable est retenue malgre un code de retour non nul', () => {
+  const err = new Error('Command failed: claude.exe auth status');
+  const sortie = JSON.stringify({loggedIn: false, authMethod: 'none'});
+  const lu = sante.interpreterSortieAuth(err, sortie);
+  assert.ok(!lu.erreur, 'le JSON doit survivre au code de retour');
+  assert.strictEqual(lu.texte, sortie);
+});
+
+// Sans cette distinction, la correction ci-dessus transformerait une panne reelle
+// (binaire absent, delai depasse) en « reponse illisible », message qui enverrait
+// chercher le probleme au mauvais endroit.
+test('une sortie vide reste un echec', () => {
+  const err = new Error('spawn ENOENT');
+  assert.strictEqual(sante.interpreterSortieAuth(err, '').erreur, err);
+  assert.strictEqual(sante.interpreterSortieAuth(err, '   \n').erreur, err);
+  assert.strictEqual(sante.interpreterSortieAuth(err, null).erreur, err);
+});
+
+test('sans erreur, la sortie est rendue telle quelle, espaces en moins', () => {
+  const lu = sante.interpreterSortieAuth(null, '  {"loggedIn": true}  \n');
+  assert.ok(!lu.erreur);
+  assert.strictEqual(lu.texte, '{"loggedIn": true}');
+});
+
+// La commande donnee a ete relevee dans `claude auth --help` de la version
+// installee, jamais devinee : `/login` est une commande interne de la session
+// interactive, pas une commande de terminal. Le message precedent envoyait donc
+// ouvrir une session pour y taper autre chose, plus long et incopiable.
+test('le message de deconnexion donne la commande de terminal exacte', async () => {
+  const r = await sante.etatClaude({
+    resoudreBinaireClaude: () => 'claude.exe',
+    executerAuthStatus: async () => JSON.stringify({loggedIn: false})
+  });
+  assert.strictEqual(r.etat, 'deconnecte');
+  assert.match(r.detail, /claude auth login/);
+  assert.ok(!/\/login/.test(r.detail),
+    'la commande interne de la session interactive ne doit pas etre proposee');
+});

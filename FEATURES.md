@@ -1241,3 +1241,36 @@ Windows 10. Le script le rappelle en fin d'installation.
 Le script verifie maintenant aussi ses arguments a la relecture, et plus seulement sa cible :
 un raccourci pointant sur `wscript.exe` sans argument serait reste valide a ses yeux tout en
 ne lancant rien.
+
+## Iteration 45 : la pastille Claude dit enfin ce qui ne va pas
+
+La session OAuth du CLI Claude Code a expire. Le tableau de bord affichait
+« controle Claude en echec : Command failed », message qui n'apprend rien et oriente vers
+un probleme d'installation plutot que vers une simple reconnexion.
+
+### Le defaut
+
+`claude auth status` sort en **code de retour 1** quand la session n'est pas valide, tout en
+ecrivant sur sa sortie standard le JSON qui l'explique (`{"loggedIn": false, ...}`).
+`execFile` rejetant sur le seul code de retour, le controle tombait dans sa branche d'erreur
+generique. Le message utile existait pourtant quelques lignes plus bas, dans la branche
+`loggedIn` faux : il etait simplement inatteignable. Le controle ratait exactement le cas
+pour lequel il avait ete ecrit.
+
+La decision est desormais isolee dans `interpreterSortieAuth` : une sortie exploitable est
+retenue malgre un code de retour non nul, une sortie vide reste un echec. Cette separation
+existe pour pouvoir la verifier sans lancer de processus, les autres tests du fichier
+injectant un faux lecteur qui ne traverse pas cette branche.
+
+### Le message
+
+Il indiquait « lancer claude dans un terminal et executer /login ». `/login` est une commande
+interne de la session interactive, pas une commande de terminal : il fallait donc ouvrir une
+session pour y taper autre chose, et rien n'etait copiable. Releve dans
+`claude auth --help` de la version installee, la commande est `claude auth login`. Le message
+la donne telle quelle, et un test interdit le retour de `/login`.
+
+### Ce qui n'etait pas un defaut
+
+La reconnexion elle-meme reste a faire par le proprietaire : aucune partie de ce depot ne
+peut, ni ne doit, s'authentifier a sa place.
