@@ -171,6 +171,28 @@ L'epinglage lui-meme reste manuel : Windows l'interdit par programme depuis Wind
 droit sur le raccourci, puis « Epingler a la barre des taches ». A defaut, le glisser sur la
 barre des taches produit le meme resultat.
 
+## Quand Claude est hors service
+
+Les deux pastilles de l'en-tete (Beeper, Claude) signalent une panne, mais discretement : leur
+message tient dans une ligne de survol. Quand le controle d'etat trouve Claude deconnecte ou
+absent, une fenetre s'ouvre en plus. Elle dit la cause, ce que la panne empeche (dictee, top 5
+de « Ma semaine », brouillons de relance, estimations de delegation), et affiche la commande a
+lancer, copiable telle quelle.
+
+Un bouton « Ouvrir le terminal » fait le peu qui peut l'etre sans vous :
+`POST /api/sante/claude/connexion` ouvre une fenetre de terminal sur `claude auth login`. La
+commande est ecrite en entier dans `server/sante.js` et ne depend d'aucune entree ; le client
+demande « ouvre la connexion », jamais « execute ceci ». Une route qui accepterait une commande
+du navigateur serait une execution de code arbitraire derriere une requete locale.
+
+La connexion elle-meme reste manuelle, et la fenetre le dit : elle passe par le navigateur et
+demande vos identifiants. Ce depot ne les voit jamais et ne se connecte pas a votre place. Le
+bouton « Verifier » relance le controle ; s'il aboutit, la fenetre se ferme et l'alerte se
+rearme pour une expiration ulterieure.
+
+La fenetre ne s'ouvre qu'une fois par etat rencontre : sans cela, la surveillance periodique la
+ferait reapparaitre par-dessus votre travail indefiniment.
+
 ## La tache planifiee du mardi
 
 Tous les mardis a 17h, une tache planifiee Windows lance `agent/run-weekly.ps1`, qui execute

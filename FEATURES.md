@@ -1274,3 +1274,47 @@ la donne telle quelle, et un test interdit le retour de `/login`.
 
 La reconnexion elle-meme reste a faire par le proprietaire : aucune partie de ce depot ne
 peut, ni ne doit, s'authentifier a sa place.
+
+## Iteration 46 : une fenetre quand Claude tombe, et un terminal ouvert pour vous
+
+L'iteration precedente a rendu le message de la pastille exact. Il restait discret : une ligne
+de survol sur une pastille de douze pixels, qu'on ne lit que si on soupconne deja un probleme.
+
+### La fenetre
+
+Quand le controle d'etat trouve Claude deconnecte ou absent, une fenetre s'ouvre. Elle dit la
+cause, ce que la panne empeche nommement (dictee, top 5 de « Ma semaine », brouillons de
+relance, estimations de delegation), et affiche la commande a lancer, copiable.
+
+Elle a son propre conteneur, `modalClaudeHost`. Le rapprochement avec la liste WhatsApp
+s'ouvre lui aussi au chargement et ecrit dans `modalHost` : partager le conteneur aurait fait
+que la derniere fenetre rendue efface l'autre, au hasard de l'ordre d'arrivee des reponses.
+Celle de Claude passe au-dessus, le rapprochement ayant justement besoin de Claude pour
+deviner les projets.
+
+Elle ne s'ouvre qu'une fois par etat rencontre. Sans cette memoire, la surveillance toutes les
+dix minutes la ferait reapparaitre par-dessus le travail en cours, indefiniment. Une
+verification concluante la ferme et rearme l'alerte pour une expiration ulterieure.
+
+### Ce qui est fait tout seul, et ce qui ne peut pas l'etre
+
+`POST /api/sante/claude/connexion` ouvre une fenetre de terminal sur `claude auth login`.
+Trois proprietes comptent plus que ce que la route fait :
+
+- **La commande est figee dans `server/sante.js`** et ne depend d'aucune entree. Le client
+  demande « ouvre la connexion », jamais « execute ceci » : une route qui accepterait une
+  commande du navigateur serait une execution de code arbitraire derriere une requete HTTP
+  locale. Un test verifie que la fonction ne prend aucun parametre de commande.
+- **La fenetre est visible et reste ouverte** (`cmd /k`) : l'ouverture de session y affiche une
+  URL a suivre, et il faut pouvoir lire ce qui s'y est passe.
+- **La connexion elle-meme reste manuelle**, et la fenetre le dit au lieu de le taire : elle
+  passe par le navigateur et demande les identifiants du proprietaire. Ce depot ne les voit
+  jamais et ne se connecte pas a sa place.
+
+### Un defaut attrape a la verification
+
+Le premier essai affichait « Terminal ouvert » sans qu'aucun terminal ne s'ouvre. La requete
+partait sans en-tete `Content-Type`, le serveur la refusait en 400 pour toute ecriture, et le
+message de repli annoncait un succes jamais constate. Deux corrections : l'en-tete, et un
+repli qui renvoie a la commande manuelle au lieu d'affirmer. Deux tests tiennent les deux,
+parce que ce defaut ne se voyait qu'en regardant si une fenetre s'etait reellement ouverte.

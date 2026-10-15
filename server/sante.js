@@ -213,4 +213,60 @@ async function testerClaude(ctx) {
   }
 }
 
-module.exports = {etatBeeper, etatClaude, testerClaude, interpreterSortieAuth};
+/* ============================ ouvrirConnexionClaude ============================ */
+// Ouvre une fenetre de terminal visible sur `claude auth login`, pour que le
+// proprietaire n'ait pas a retrouver puis retaper la commande quand sa session a
+// expire.
+//
+// Trois proprietes de cette fonction comptent plus que ce qu'elle fait :
+//
+// 1. La commande est ecrite ici, en entier, et ne depend d'aucune entree. Le
+//    client demande « ouvre la connexion », jamais « execute ceci » : une route
+//    qui accepterait une commande du navigateur serait une execution de code
+//    arbitraire derriere une requete HTTP locale.
+// 2. La fenetre est visible et interactive, et c'est volontaire. L'ouverture de
+//    session passe par le navigateur et demande les identifiants du
+//    proprietaire : ce depot ne les voit jamais, ne les transmet jamais, et ne
+//    peut pas se connecter a sa place. Il lui epargne la commande, rien de plus.
+// 3. Le processus est detache et ne rend pas compte. On sait qu'on a ouvert un
+//    terminal, jamais si la connexion a abouti : c'est le controle d'etat qui
+//    tranche, apres coup, et le tableau de bord le relance explicitement.
+const COMMANDE_CONNEXION = 'claude auth login';
+
+function ouvrirConnexionClaude(deps) {
+  const d = deps || {};
+  const plateforme = d.platform || process.platform;
+  const demarrer = d.spawn || spawn;
+
+  // cmd.exe /k garde la fenetre ouverte apres la commande : le proprietaire doit
+  // pouvoir lire ce qui s'y est passe, et l'ouverture de session y affiche une
+  // URL a suivre. Ailleurs, aucun terminal ne peut etre suppose present.
+  if (plateforme !== 'win32') {
+    return {ok: false, etat: 'non_supporte',
+      detail: 'ouverture automatique du terminal disponible seulement sous Windows : ' +
+        'executer ' + COMMANDE_CONNEXION + ' a la main'};
+  }
+
+  try {
+    const enfant = demarrer('cmd.exe', ['/c', 'start', '', 'cmd.exe', '/k', COMMANDE_CONNEXION], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: false
+    });
+    // Sans unref, le serveur garderait une reference sur un terminal qui peut
+    // rester ouvert des heures.
+    if (enfant && typeof enfant.unref === 'function') enfant.unref();
+  } catch (e) {
+    return {ok: false, etat: 'erreur',
+      detail: "le terminal n'a pas pu etre ouvert : " +
+        (e && e.message ? e.message : 'erreur inconnue') +
+        '. Executer ' + COMMANDE_CONNEXION + ' a la main.'};
+  }
+
+  return {ok: true, etat: 'ouvert', commande: COMMANDE_CONNEXION,
+    detail: 'terminal ouvert sur ' + COMMANDE_CONNEXION +
+      '. Terminer la connexion dans cette fenetre, puis revenir verifier ici.'};
+}
+
+module.exports = {etatBeeper, etatClaude, testerClaude, interpreterSortieAuth,
+  ouvrirConnexionClaude, COMMANDE_CONNEXION};

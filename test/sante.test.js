@@ -195,3 +195,62 @@ test('le message de deconnexion donne la commande de terminal exacte', async () 
   assert.ok(!/\/login/.test(r.detail),
     'la commande interne de la session interactive ne doit pas etre proposee');
 });
+
+/* ---------- ouverture du terminal de connexion ---------- */
+
+// Le tableau de bord propose d'ouvrir un terminal sur la bonne commande quand la
+// session a expire. Ce qui compte ici n'est pas qu'un terminal s'ouvre, c'est que
+// la commande lancee ne puisse jamais venir d'ailleurs que de ce fichier : une
+// route qui accepterait une commande du navigateur serait une execution de code
+// arbitraire derriere une requete HTTP locale.
+test('la commande lancee est figee et ne depend d aucune entree', () => {
+  let vu = null;
+  sante.ouvrirConnexionClaude({
+    platform: 'win32',
+    spawn: (bin, args) => { vu = {bin: bin, args: args}; return {unref: () => {}}; }
+  });
+  assert.strictEqual(vu.bin, 'cmd.exe');
+  assert.ok(vu.args.indexOf(sante.COMMANDE_CONNEXION) !== -1,
+    'la commande de connexion doit etre passee telle quelle');
+  assert.strictEqual(sante.COMMANDE_CONNEXION, 'claude auth login');
+  // La fonction ne prend aucun parametre de commande : sa signature seule
+  // interdit qu'un appelant en choisisse une.
+  assert.strictEqual(sante.ouvrirConnexionClaude.length, 1);
+});
+
+// Le terminal doit rester ouvert et visible : l'ouverture de session y affiche
+// une URL a suivre, et le proprietaire doit pouvoir lire ce qui s'y passe.
+test('le terminal est visible, detache, et ne se referme pas seul', () => {
+  let args = null;
+  let options = null;
+  sante.ouvrirConnexionClaude({
+    platform: 'win32',
+    spawn: (bin, a, o) => { args = a; options = o; return {unref: () => {}}; }
+  });
+  assert.ok(args.indexOf('/k') !== -1, '/k garde la fenetre ouverte apres la commande');
+  assert.strictEqual(options.detached, true);
+  assert.strictEqual(options.windowsHide, false);
+});
+
+test('hors Windows, la fonction ne lance rien et renvoie la commande a taper', () => {
+  let lance = false;
+  const r = sante.ouvrirConnexionClaude({
+    platform: 'darwin',
+    spawn: () => { lance = true; return {unref: () => {}}; }
+  });
+  assert.strictEqual(lance, false);
+  assert.strictEqual(r.ok, false);
+  assert.match(r.detail, /claude auth login/);
+});
+
+// Un echec ne doit jamais etre annonce comme un succes : le message renvoie a la
+// commande manuelle, qui reste affichee dans la fenetre.
+test('un echec de lancement est rapporte comme tel', () => {
+  const r = sante.ouvrirConnexionClaude({
+    platform: 'win32',
+    spawn: () => { throw new Error('acces refuse'); }
+  });
+  assert.strictEqual(r.ok, false);
+  assert.match(r.detail, /acces refuse/);
+  assert.match(r.detail, /claude auth login/);
+});

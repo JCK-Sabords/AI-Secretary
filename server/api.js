@@ -165,6 +165,14 @@ async function handle(req, body, ctx) {
     return {status: 200, json: await sante.testerClaude()};
   }
 
+  // Ouvre une fenetre de terminal sur 'claude auth login'. Le corps de la requete
+  // est ignore : la commande est figee dans server/sante.js et ne depend de rien
+  // de ce que le navigateur envoie. Une route qui accepterait une commande du
+  // client serait une execution de code arbitraire derriere une requete locale.
+  if (req.method === 'POST' && url === '/api/sante/claude/connexion') {
+    return {status: 200, json: sante.ouvrirConnexionClaude()};
+  }
+
   if (req.method === 'POST' && url === '/api/tache') {
     // Le corps doit etre un objet simple (ni nul, ni tableau, ni type primitif) et
     // porter soit ref (mise a jour), soit projet (creation). Sans cette garde, un

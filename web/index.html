@@ -394,6 +394,19 @@ input[type="date"]{font-family:var(--mono);font-size:12px}
 .drawer > footer{padding:16px 20px;border-top:1px solid var(--rule);display:flex;gap:10px;justify-content:flex-end}
 
 /* ---------- fenetre de rapprochement avec la liste WhatsApp ---------- */
+/* La fenetre d'alerte Claude passe au-dessus du rapprochement : celui-ci a
+   besoin de Claude pour deviner les projets, le reparer vient donc d'abord. */
+#modalClaudeHost .scrim{z-index:50}
+#modalClaudeHost .modal{z-index:51}
+/* Commande a copier : donnee telle qu'elle doit etre tapee, pour que le
+   bouton ne soit pas le seul chemin quand il echoue. */
+.cmdbox{display:flex;align-items:center;gap:10px;padding:10px 12px;
+  background:var(--sunken);border:1px solid var(--rule);margin-top:4px}
+.cmdbox code{font-family:var(--mono);font-size:13px;color:var(--ink);flex:1;
+  user-select:all}
+.diag{margin:0 0 12px;line-height:1.5}
+.diag b{font-weight:600}
+.diag .cause{color:var(--ink-2);font-size:13px}
 .modal{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
   width:min(620px,calc(100% - 32px));max-height:min(80vh,720px);background:var(--surface);
   border:2px solid var(--ink);z-index:41;display:flex;flex-direction:column}
@@ -559,6 +572,7 @@ footer.legalese{margin-top:40px;padding-top:16px;border-top:1px solid var(--rule
 
 <div id="drawerHost"></div>
 <div id="modalHost"></div>
+<div id="modalClaudeHost"></div>
 <div id="toastHost"></div>
 <div id="undoHost"></div>
 
@@ -2675,6 +2689,9 @@ async function verifierClaude(){
   }
   if (monJeton !== jetonClaude) return false;
   definirVoyantDate(voyantClaudeEl, data.ok ? 'ok' : 'crit', 'Claude', data.detail || 'État inconnu.');
+  // La pastille seule est discrete : une panne qui se repare ouvre en plus une
+  // fenetre, une fois par etat rencontre.
+  signalerEtatClaude(data);
   return !!data.ok;
 }
 
@@ -2934,6 +2951,145 @@ function appliquerTheme(nom){
    reponse donnee ne soit pas redemandee a la prochaine ouverture.
 */
 var modalHost = document.getElementById('modalHost');
+var modalClaudeHost = document.getElementById('modalClaudeHost');
+
+/* ============================ panne Claude ============================
+   Quand le controle d'etat trouve Claude hors service, la pastille seule ne
+   suffit pas : elle est discrete, et son message tient en une ligne de
+   survol. Une fenetre dit ce qui ne va pas, ce que ca empeche, et propose de
+   faire le peu qui peut l'etre sans le proprietaire : ouvrir un terminal sur
+   la bonne commande.
+
+   Ce qui ne peut pas etre automatise reste manuel, et c'est dit : l'ouverture
+   de session passe par le navigateur et demande les identifiants du
+   proprietaire. Ce depot ne les voit jamais et ne se connecte pas a sa place.
+
+   La fenetre ne s'ouvre qu'une fois par etat rencontre. Sans cette memoire,
+   la surveillance de dix minutes la ferait reapparaitre par-dessus ce que le
+   proprietaire est en train de faire, indefiniment. */
+var pannesClaudeVues = {};
+var pannesClaudeOuverte = false;
+
+// Ce que chaque etat signifie, et ce qui peut en etre fait ici. Les etats
+// absents de cette table n'ouvrent aucune fenetre : la pastille suffit.
+var PANNES_CLAUDE = {
+  deconnecte: {
+    titre: 'Claude est déconnecté',
+    cause: 'La session a expiré, ou n\'a jamais été ouverte.',
+    effet: 'La dictée, le top 5 de « Ma semaine », les brouillons de relance et ' +
+      'les estimations de délégation sont hors service tant qu\'elle n\'est pas rétablie.',
+    reparable: true
+  },
+  binaire_absent: {
+    titre: 'Claude n\'est pas installé',
+    cause: 'Le binaire claude est introuvable sur ce poste.',
+    effet: 'Tout ce qui passe par Claude est hors service.',
+    reparable: false,
+    commande: 'npm install -g @anthropic-ai/claude-code'
+  }
+};
+
+function fermerModaleClaude(){
+  modalClaudeHost.innerHTML = '';
+  pannesClaudeOuverte = false;
+}
+
+// Appelee a chaque controle d'etat de Claude. N'ouvre rien si tout va bien,
+// si l'etat a deja ete montre, ou si une fenetre est deja ouverte.
+function signalerEtatClaude(data){
+  if (!data || data.ok) return;
+  var panne = PANNES_CLAUDE[data.etat];
+  if (!panne) return;
+  if (pannesClaudeVues[data.etat] || pannesClaudeOuverte) return;
+  pannesClaudeVues[data.etat] = true;
+  ouvrirModaleClaude(data.etat, panne);
+}
+
+function ouvrirModaleClaude(etat, panne){
+  pannesClaudeOuverte = true;
+  var commande = panne.commande || 'claude auth login';
+  var corps = '<p class="diag"><b>' + esc(panne.cause) + '</b><br>' +
+    '<span class="cause">' + esc(panne.effet) + '</span></p>' +
+    (panne.reparable
+      ? '<p class="diag cause">Le bouton ci-dessous ouvre un terminal sur la commande. ' +
+          'La connexion elle-même se fait dans le navigateur, avec tes identifiants : ' +
+          'le secrétariat ne les voit pas et ne peut pas la faire à ta place.</p>'
+      : '<p class="diag cause">À lancer dans un terminal :</p>') +
+    '<div class="cmdbox"><code>' + esc(commande) + '</code>' +
+      '<button class="btn ghost" type="button" data-claude-copier>Copier</button></div>' +
+    '<p class="diag cause" data-claude-suite style="margin-top:14px"></p>';
+  var pied = panne.reparable
+    ? '<button class="btn" type="button" data-claude-fermer>Plus tard</button>' +
+        '<button class="btn" type="button" data-claude-reverifier>Vérifier</button>' +
+        '<button class="btn primary" type="button" data-claude-ouvrir>Ouvrir le terminal</button>'
+    : '<button class="btn" type="button" data-claude-fermer>Fermer</button>' +
+        '<button class="btn primary" type="button" data-claude-reverifier>Vérifier</button>';
+  modalClaudeHost.innerHTML = modaleHtml(panne.titre, '', corps, pied);
+}
+
+function suiteClaude(texte){
+  var el = modalClaudeHost.querySelector('[data-claude-suite]');
+  if (el) el.textContent = texte;
+}
+
+modalClaudeHost.addEventListener('click', async function(e){
+  if (e.target.closest('[data-claude-fermer]') || e.target.closest('[data-rapp-scrim]')) {
+    fermerModaleClaude();
+    return;
+  }
+  if (e.target.closest('[data-claude-copier]')) {
+    var code = modalClaudeHost.querySelector('.cmdbox code');
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      suiteClaude('Commande copiée.');
+    } catch (err) {
+      // Presse-papiers refuse (page non securisee, permission) : la commande
+      // reste selectionnable a la main, elle est affichee en entier.
+      suiteClaude('Copie impossible, sélectionne la commande à la main.');
+    }
+    return;
+  }
+  if (e.target.closest('[data-claude-ouvrir]')) {
+    suiteClaude('Ouverture du terminal...');
+    try {
+      // L'en-tete est obligatoire : le serveur refuse toute ecriture sans
+      // Content-Type application/json. Sans lui la requete repartait en 400,
+      // et le message de repli annoncait un terminal qui ne s'etait pas ouvert.
+      var r = await fetch('/api/sante/claude/connexion', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: '{}'
+      });
+      var data = await r.json();
+      // Ne jamais annoncer un succes qu'on n'a pas constate. `detail` est
+      // present en reussite comme en echec, et porte dans les deux cas ce qu'il
+      // faut faire ensuite ; au-dela, la reponse n'est pas celle attendue et
+      // renvoie a la commande manuelle, affichee juste au-dessus.
+      if (data && data.detail) suiteClaude(data.detail);
+      else if (data && data.erreur) {
+        suiteClaude('Le terminal n\'a pas pu être ouvert (' + data.erreur +
+          '). Lance la commande ci-dessus à la main.');
+      } else {
+        suiteClaude('Le terminal n\'a pas pu être ouvert. Lance la commande ci-dessus à la main.');
+      }
+    } catch (err) {
+      suiteClaude('Le serveur local ne répond pas. Lance la commande ci-dessus à la main.');
+    }
+    return;
+  }
+  if (e.target.closest('[data-claude-reverifier]')) {
+    suiteClaude('Vérification...');
+    var ok = await verifierClaude();
+    if (ok) {
+      fermerModaleClaude();
+      // L'etat est oublie : si la session expire de nouveau plus tard, la
+      // fenetre doit pouvoir revenir.
+      pannesClaudeVues = {};
+    } else {
+      suiteClaude('Toujours pas connecté. Termine la connexion dans le terminal, puis revérifie.');
+    }
+  }
+});
 var rapprochement = null;
 
 function fermerModale(){
