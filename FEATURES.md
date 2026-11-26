@@ -1283,7 +1283,7 @@ de survol sur une pastille de douze pixels, qu'on ne lit que si on soupconne dej
 ### La fenetre
 
 Quand le controle d'etat trouve Claude deconnecte ou absent, une fenetre s'ouvre. Elle dit la
-cause, ce que la panne empeche nommement (dictee, top 5 de « Ma semaine », brouillons de
+cause, ce que la panne empeche nommement (dictee, top 10 de « Ma semaine », brouillons de
 relance, estimations de delegation), et affiche la commande a lancer, copiable.
 
 Elle a son propre conteneur, `modalClaudeHost`. Le rapprochement avec la liste WhatsApp
@@ -1318,3 +1318,29 @@ partait sans en-tete `Content-Type`, le serveur la refusait en 400 pour toute ec
 message de repli annoncait un succes jamais constate. Deux corrections : l'en-tete, et un
 repli qui renvoie a la commande manuelle au lieu d'affirmer. Deux tests tiennent les deux,
 parce que ce defaut ne se voyait qu'en regardant si une fenetre s'etait reellement ouverte.
+
+## Iteration 47 : « Ma semaine » passe de cinq a dix taches
+
+Cinq lignes se lisent d'un coup d'oeil, et c'etait l'intention d'origine. Mais sur un
+portefeuille de soixante taches ouvertes, le panneau laissait de cote du travail que la
+semaine devait porter : la selection etait trop serree pour etre utile.
+
+`MAX` vaut donc dix. Le prompt et la coupure a la relecture s'appuient tous deux sur cette
+constante, il n'y avait rien d'autre a changer de ce cote.
+
+### Le piege du cache
+
+L'empreinte qui decide d'un recalcul portait sur les taches et la date, pas sur `MAX`. Un
+classement calcule quand la constante valait cinq serait donc reste servi tel quel apres le
+passage a dix, le portefeuille n'ayant pas bouge : le panneau aurait affiche cinq taches
+alors que le code en demandait dix, et rien ne l'aurait signale avant la prochaine
+modification du portefeuille. `MAX` entre desormais dans l'empreinte.
+
+Ce defaut a ete evite avant d'etre constate, mais il se serait vu sur le poste du
+proprietaire et nulle part ailleurs : aucun test ne charge un cache ecrit par une version
+anterieure. Un test tient la propriete.
+
+Le test qui verifiait le plafond le comparait a `semaine.MAX`, donc passait quelle que soit
+sa valeur. La valeur attendue est maintenant ecrite en clair a cote.
+
+Verifie par un vrai appel : dix taches rendues, avec leur part delegable a l'IA.

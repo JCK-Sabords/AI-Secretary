@@ -175,7 +175,7 @@ barre des taches produit le meme resultat.
 
 Les deux pastilles de l'en-tete (Beeper, Claude) signalent une panne, mais discretement : leur
 message tient dans une ligne de survol. Quand le controle d'etat trouve Claude deconnecte ou
-absent, une fenetre s'ouvre en plus. Elle dit la cause, ce que la panne empeche (dictee, top 5
+absent, une fenetre s'ouvre en plus. Elle dit la cause, ce que la panne empeche (dictee, top 10
 de « Ma semaine », brouillons de relance, estimations de delegation), et affiche la commande a
 lancer, copiable telle quelle.
 
@@ -271,7 +271,7 @@ Toutes ecrivent dans les memes fichiers de `data/projects/` et `data/people.md`.
    romaine pour le titrage. La page occupe presque toute la largeur de la fenetre. Le choix est retenu d'une session a l'autre et pose avant le premier
    rendu, pour que la page ne clignote pas. Tout ce qui les distingue tient en jetons CSS dans
    les blocs `[data-theme=...]` de `web/index.html` : aucune couleur ne doit etre ecrite ailleurs,
-   un test le verifie. S'y ajoutent le panneau « Ma semaine » porte le top 5 des
+   un test le verifie. S'y ajoutent le panneau « Ma semaine » porte le top 10 des
    taches a faire, etabli par Claude a chaque ouverture (`GET /api/semaine`,
    `server/semaine.js`), chacune avec sa reference, sa priorite, son projet, une
    justification, son echeance et la part de cette tache delegable a une IA. Un bouton

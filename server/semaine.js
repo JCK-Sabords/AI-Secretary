@@ -16,7 +16,10 @@ const dictee = require('./dictee.js');
 // compte le lundi matin, quels projets faire avancer cette semaine.
 
 const FICHIER = 'semaine.json';
-const MAX = 5;
+// Nombre de taches retenues. Cinq a l'origine, dix depuis : un panneau qui tient
+// en cinq lignes se lit d'un coup d'oeil, mais sur un portefeuille de soixante
+// taches ouvertes il laissait de cote du travail que la semaine devait porter.
+const MAX = 10;
 
 function chemin(dataDir) {
   return path.join(dataDir, 'history', FICHIER);
@@ -59,8 +62,12 @@ function tachesPourPrompt(projects, today) {
 // la semaine. Elle evite de depenser un appel a Claude de trente secondes a
 // chaque rechargement de page alors que rien n'a bouge, sans pour autant garder
 // un classement perime apres une modification.
+// MAX en fait partie : le jour ou ce nombre change, un classement en cache plus
+// court resterait servi tel quel, le portefeuille n'ayant pas bouge. Le panneau
+// afficherait cinq taches alors que le code en demande dix, et rien ne le
+// signalerait avant la prochaine modification du portefeuille.
 function empreinte(taches, today) {
-  const brut = JSON.stringify(taches) + '|' + today;
+  const brut = JSON.stringify(taches) + '|' + today + '|' + MAX;
   return crypto.createHash('sha256').update(brut).digest('hex').slice(0, 32);
 }
 

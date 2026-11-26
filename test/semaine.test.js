@@ -243,3 +243,33 @@ test('un calcul en echec ne bloque pas les suivants', async () => {
   });
   assert.deepStrictEqual(r.top.map((x) => x.ref), ['AC1']);
 });
+
+/* ---------- nombre de taches retenues ---------- */
+
+// Le panneau porte dix taches depuis le 2026-11-26, cinq auparavant. La valeur
+// est verifiee explicitement, et pas seulement a travers semaine.MAX : un test
+// qui compare le resultat a la constante passerait quelle que soit sa valeur, y
+// compris si elle revenait a cinq par accident.
+test('le panneau retient dix taches', () => {
+  assert.strictEqual(semaine.MAX, 10);
+});
+
+// Sans MAX dans l'empreinte, un classement calcule quand la constante valait
+// cinq resterait servi tel quel apres le passage a dix, le portefeuille n'ayant
+// pas bouge : le panneau afficherait cinq taches alors que le code en demande
+// dix, et rien ne le signalerait avant la prochaine modification du
+// portefeuille. Defaut evite a la main lors du changement, donc jamais constate,
+// mais il se serait vu sur le poste du proprietaire et nulle part ailleurs.
+test('l empreinte depend du nombre de taches retenues', () => {
+  const taches = [{ref: 'AL1', titre: 'un'}];
+  const source = fs.readFileSync(
+    path.join(__dirname, '..', 'server', 'semaine.js'), 'utf8');
+  assert.match(source, /const brut = JSON\.stringify\(taches\)[^;]*\+ MAX;/,
+    "MAX doit entrer dans l'empreinte, sinon un cache plus court survit au changement");
+  // L'empreinte reste stable a entree egale : c'est ce qui evite un appel a
+  // Claude a chaque rechargement.
+  assert.strictEqual(semaine.empreinte(taches, '2026-11-26'),
+    semaine.empreinte(taches, '2026-11-26'));
+  assert.notStrictEqual(semaine.empreinte(taches, '2026-11-26'),
+    semaine.empreinte(taches, '2026-11-27'));
+});
