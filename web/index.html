@@ -306,6 +306,16 @@ td.date.none{color:var(--muted)}
   font-size:12px;user-select:none;line-height:1}
 .handle:active{cursor:grabbing}
 .rowactions{display:flex;gap:4px;justify-self:end}
+/* Bascule « canaux epures » d'une ligne de projet. Allumee, le projet
+   alimente « Ma semaine » et la liste WhatsApp ; eteinte, il en sort sans
+   rien perdre par ailleurs. */
+.iconbtn.canal.off{color:var(--muted);border-style:dashed}
+.iconbtn.canal.on{color:var(--accent);border-color:var(--accent)}
+/* Marque lisible sans survol : l'etat doit se voir en parcourant le
+   portefeuille, pas seulement en s'arretant sur un bouton. */
+.pmeta .horscanaux{font-family:var(--mono);font-size:9px;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--muted);border:1px dashed var(--rule);
+  padding:1px 5px}
 /* Sur une ligne de projet, le meme nom habille un <td>. Il doit rester une
    cellule de tableau : en boite flex il sortirait du calcul de hauteur de la
    ligne et sa bordure basse ne rejoindrait plus celle des autres cellules,
@@ -897,6 +907,25 @@ function celluleProjet(p, champ, affichageHtml, classe){
     affichageHtml + '</span>';
 }
 
+// Un projet alimente-t-il les deux canaux epures ? Comparaison a false, et non
+// a la verite de la valeur : un projet charge d'un fichier ecrit avant
+// l'existence de ce champ n'en porte aucun et doit continuer d'y figurer.
+// Reprend store.diffuse, cote serveur, qui tient la meme regle.
+function diffuse(p){ return !p || p.diffuse !== false; }
+
+// Bascule « canaux epures ». Le titre dit l'effet du clic et l'etat courant :
+// un bouton a deux etats sans libelle ne se devine pas, et celui-ci decide de
+// ce qui sort vers WhatsApp.
+function basculeCanaux(p){
+  var on = diffuse(p);
+  var titre = on
+    ? 'Ce projet alimente « Ma semaine » et la liste WhatsApp. Cliquer pour l\'en retirer.'
+    : 'Ce projet est retiré de « Ma semaine » et de la liste WhatsApp. Cliquer pour l\'y remettre.';
+  return '<button class="iconbtn canal ' + (on ? 'on' : 'off') + '" type="button" ' +
+    'data-canaux="' + esc(p.id) + '" title="' + esc(titre) + '">' +
+    (on ? '◉' : '○') + '</button>';
+}
+
 // Volume de taches et priorite d'un projet, lisibles sans le deplier.
 //
 // La priorite affichee n'est pas une propriete du projet : c'est la plus haute
@@ -923,6 +952,16 @@ function prioMaxProjet(p){
   });
   return meilleur;
 }
+// Marque affichee quand le projet est retire des canaux epures. L'etat doit
+// se voir en parcourant le portefeuille, pas seulement en survolant un bouton :
+// un projet qu'on croit annonce sur WhatsApp et qui ne l'est pas se remarque
+// trop tard.
+function marqueCanaux(p){
+  if (diffuse(p)) return '';
+  return '<span class="horscanaux" title="Ce projet n\'apparaît ni dans « Ma semaine »' +
+    ' ni dans la liste WhatsApp">hors canaux</span>';
+}
+
 function volumeHtml(p){
   var n = (p.taches || []).length;
   var txt = n === 0 ? 'aucune tâche' : (n + (n === 1 ? ' tâche' : ' tâches'));
@@ -972,11 +1011,12 @@ function renderBoard(){
       '<td class="sev"><span class="sevbar ' + sevClass(sev) + '" title="' + esc(sevLabel(sev)) + '"></span></td>' +
       '<td><div class="pname">' + titreHtml + '<span class="dom ' + esc(domCls) + '">' +
         (p.domaine === 'pro' ? 'Jira ' + esc(p.jira) : esc(p.prefixe) + ' · ' + esc(p.domaine)) + '</span>' +
-        '<span class="pmeta">' + prioProjetHtml(p) + volumeHtml(p) + '</span></div></td>' +
+        '<span class="pmeta">' + prioProjetHtml(p) + volumeHtml(p) + marqueCanaux(p) + '</span></div></td>' +
       '<td class="date ' + (late ? 'late'
         : (p.echeance === '' ? 'none' : (rp && rp.classe ? rp.classe : ''))) + '">' + echHtml + '</td>' +
       '<td class="next' + (!auto && p.prochaine_action === '' ? ' empty' : '') + '">' + nextHtml + '</td>' +
       '<td class="rowactions">' +
+        basculeCanaux(p) +
         '<button class="addtask-btn" type="button" data-quickadd="' + esc(p.id) + '" title="Ajouter une tâche">+</button>' +
         '<button class="iconbtn round" type="button" data-edit-project="' + esc(p.id) + '" title="Modifier le projet">✎</button>' +
         '<button class="iconbtn danger" type="button" data-quickdel-project="' + esc(p.id) + '" title="Supprimer le projet">×</button>' +
@@ -993,7 +1033,19 @@ function renderBoard(){
       else openProjects[p.id] = true;
       renderAll();
     }
-    tr.addEventListener('click', toggle);
+    // Un clic sur un bouton de la ligne ne doit pas la plier ou la deplier en
+    // plus de son action propre. Le stopPropagation des gestionnaires de ces
+    // boutons n'y suffit pas : ils vivent sur le document, alors que cet
+    // ecouteur-ci est sur la ligne, donc plus proche de la cible, et s'execute
+    // avant eux. La garde doit donc etre ici.
+    //
+    // Sans elle, basculer un projet hors des canaux epures le depliait au
+    // passage. Les autres boutons masquaient le defaut : « + » force l'ouverture
+    // de toute facon, et les deux autres ouvrent un tiroir par-dessus.
+    tr.addEventListener('click', function(e){
+      if (e.target.closest('button, a')) return;
+      toggle();
+    });
     tr.addEventListener('keydown', function(e){
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
     });
@@ -1832,6 +1884,14 @@ function projectDrawerHtml(p){
             '" placeholder="Chemin absolu, vide si aucun">' +
           '<span class="hint">Facultatif. Ouvre la session Claude Code au bon endroit ' +
           'quand tu délègues une tâche de ce projet.</span></div>' +
+        '<div class="f"><label class="k" for="pd-diffuse">Canaux épurés</label>' +
+          '<select id="pd-diffuse">' +
+            opts({oui: 'Apparaît dans « Ma semaine » et la liste WhatsApp',
+                  non: 'Retiré de ces deux canaux'},
+                 (v.diffuse === false ? 'non' : 'oui')) + '</select>' +
+          '<span class="hint">Un projet retiré reste entièrement visible dans le ' +
+          'portefeuille : seuls ces deux canaux, qui ne valent que par leur brièveté, ' +
+          'cessent d\'en parler.</span></div>' +
         (isNew ? '' : '<div class="eactions"><span class="spacer"></span>' +
           '<button class="btn danger" type="button" data-del-project="' + esc(v.id) + '">Supprimer le projet</button></div>') +
       '</div><footer>' +
@@ -1861,7 +1921,10 @@ async function saveProjectDrawer(existingId){
     // Le champ Jira n'a de sens que pour le domaine pro : une valeur saisie
     // puis le domaine change avant l'enregistrement ne doit pas survivre.
     jira: domaine === 'pro' ? document.getElementById('pd-jira').value : '',
-    dossier: document.getElementById('pd-dossier').value.trim()
+    dossier: document.getElementById('pd-dossier').value.trim(),
+    // Booleen strict : le serveur refuse la chaine 'non', qui serait vraie a
+    // l'usage et retirerait le projet de l'inverse de ce qui a ete demande.
+    diffuse: document.getElementById('pd-diffuse').value === 'oui'
   };
   var data;
   if (existingId) {
@@ -2154,6 +2217,26 @@ document.addEventListener('click', function(e){
   if ((el = e.target.closest('[data-quickdel-project]'))) {
     e.stopPropagation();
     deleteProjectConfirm(el.getAttribute('data-quickdel-project'));
+    return;
+  }
+  // Bascule « canaux epures ». stopPropagation est indispensable : le clic
+  // naitrait sinon dans la ligne de projet, qui le lit comme un pli ou un
+  // depli, et le projet s'ouvrirait a chaque basculement.
+  if ((el = e.target.closest('[data-canaux]'))) {
+    e.stopPropagation();
+    var pidC = el.getAttribute('data-canaux');
+    var pC = projectById(pidC);
+    if (!pC) return;
+    var nouveau = !diffuse(pC);
+    envoyerOps([{op: 'update_project', projet: pidC, champs: {diffuse: nouveau}}]).then(function(){
+      // « Ma semaine » depend de ce reglage : son classement vient d'etre
+      // invalide, le relancer evite d'afficher un panneau qui parle encore d'un
+      // projet qu'on vient d'en retirer.
+      chargerSemaine();
+    });
+    toast(nouveau
+      ? 'Projet remis dans « Ma semaine » et la liste WhatsApp'
+      : 'Projet retiré de « Ma semaine » et de la liste WhatsApp');
     return;
   }
   if ((el = e.target.closest('[data-quickadd]'))) {

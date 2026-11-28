@@ -33,6 +33,12 @@ function chemin(dataDir) {
 function tachesPourPrompt(projects, today) {
   const out = [];
   projects.forEach((p) => {
+    // Un projet retire des canaux epures ne concourt pas : ses taches restent
+    // entierement visibles dans le portefeuille, mais ce panneau ne vaut que par
+    // sa brievete, et le proprietaire a dit lesquelles n'ont pas a y figurer.
+    // Le filtre est applique avant l'empreinte, donc le basculement d'un projet
+    // fait recalculer le classement comme n'importe quelle modification.
+    if (!store.diffuse(p)) return;
     let retard = false;
     store.openTasks(p).forEach((t) => {
       try {

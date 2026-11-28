@@ -25,7 +25,15 @@ const PROJECT_DEFAULTS = {
   // chose : ouvrir une session Claude Code directement au bon endroit depuis le
   // tableau de bord. Rien n'y est jamais lu ni ecrit par le secretariat, qui ne
   // connait que data/.
-  dossier: ''
+  dossier: '',
+  // Le projet alimente-t-il les deux canaux epures, « Ma semaine » et la liste
+  // republiee dans la conversation a soi-meme ? Vrai par defaut : un projet
+  // existant, ou cree sans rien preciser, continue d'y figurer.
+  //
+  // Mis a faux, le projet et ses taches restent entierement visibles dans le
+  // portefeuille : rien n'est masque ni archive. Seuls ces deux canaux cessent
+  // d'en parler, parce qu'ils ne valent que par leur brievete.
+  diffuse: true
 };
 
 function parseProject(text) {
@@ -193,6 +201,20 @@ function openTasks(project) {
   return (project.taches || []).slice().sort((a, b) => rangPrio(a) - rangPrio(b));
 }
 
+// Le projet alimente-t-il les deux canaux epures, « Ma semaine » et la liste
+// republiee dans la conversation a soi-meme ?
+//
+// La comparaison est faite a `false` et non a la verite de la valeur : un fichier
+// ecrit avant l'existence de ce champ n'en porte aucun, et doit continuer d'y
+// figurer. Seul un `diffuse: false` explicite retire le projet de ces canaux.
+//
+// Ne s'applique qu'a eux. Le portefeuille, les relances, les estimations de
+// delegation et le rapprochement avec la liste WhatsApp voient tous les projets,
+// sans exception : ce reglage allege deux vues, il ne masque rien.
+function diffuse(project) {
+  return !project || project.diffuse !== false;
+}
+
 // Prochaine action d un projet : elle n est plus saisie a la main, elle se deduit
 // des taches. C est la tache ouverte la plus prioritaire ; a priorite egale, la
 // premiere dans la liste du projet, c est-a-dire celle que l utilisateur a placee
@@ -262,7 +284,12 @@ const DOMAINES_PROJET = {
 const CHAMPS_TACHE = ['titre', 'responsable', 'echeance',
   'nature_echeance', 'prio', 'effort', 'bloque_par', 'derniere_relance',
   'prochaine_relance', 'note_blocage'];
-const CHAMPS_PROJET = ['titre', 'domaine', 'echeance', 'prochaine_action', 'statut', 'jira', 'dossier'];
+const CHAMPS_PROJET = ['titre', 'domaine', 'echeance', 'prochaine_action', 'statut', 'jira',
+  'dossier', 'diffuse'];
+
+// Champs dont la valeur est un booleen. Sans cette liste, champsInvalides, qui
+// refuse tout ce qui n'est pas une chaine, rejetait `diffuse: false`.
+const CHAMPS_BOOLEENS = ['diffuse'];
 
 // Champs date : chaine vide (pas de date) ou format AAAA-MM-JJ exact, rien d'autre.
 // Ces quatre champs de tache et le champ echeance de projet partagent la regle.
@@ -297,6 +324,11 @@ function champsInvalides(champs, domaines) {
       if (!referentiel[k].includes(v)) mauvais.push(k + '=' + v);
     } else if (CHAMPS_DATE.includes(k)) {
       if (dateInvalide(v)) mauvais.push(k + '=' + v);
+    } else if (CHAMPS_BOOLEENS.includes(k)) {
+      // Strictement un booleen : ni 'true', ni 1, ni ''. Une chaine 'false'
+      // serait vraie a l'usage et desactiverait silencieusement l'inverse de ce
+      // qui etait demande.
+      if (typeof v !== 'boolean') mauvais.push(k + '=' + v);
     } else if (k !== 'n' && typeof v !== 'string') {
       mauvais.push(k + '=' + v);
     }
@@ -439,5 +471,5 @@ function applyOps(projects, ops, today) {
 module.exports = {InvalidProjectError, parseProject, serializeProject,
   TASK_FIELDS, TASK_DEFAULTS, PROJECT_DEFAULTS,
   refOf, parseRef, findByRef, nextTaskNumber, allocatePrefix,
-  daysBetween, addDays, openTasks, rangPrio, prochaineAction, signals, severity,
+  daysBetween, addDays, openTasks, rangPrio, diffuse, prochaineAction, signals, severity,
   applyOps, DOMAINES, DOMAINES_PROJET, idValide};

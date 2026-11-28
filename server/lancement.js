@@ -50,6 +50,13 @@ function ecrireEtat(dataDir, messageId) {
 }
 
 // Taches ouvertes de tout le portefeuille, a plat, pour le rapprochement.
+//
+// Tout le portefeuille, sans exception : les projets retires des canaux epures
+// en font partie. Le filtre `diffuse` ne regit que ce qui SORT vers « Ma
+// semaine » et la liste WhatsApp, jamais ce a quoi on compare ce qui ENTRE.
+// Les exclure ici ferait qu'une ligne ecrite a la main au sujet d'un tel projet
+// ne correspondrait a aucune tache connue : elle serait proposee a la creation,
+// et le proprietaire se retrouverait avec un doublon de sa propre tache.
 function tachesOuvertes(projects) {
   const out = [];
   projects.forEach((p) => {

@@ -55,6 +55,7 @@ Extension Chrome d'estimation immobiliere, repo exemple/estimmo.
 | `echeance` | `AAAA-MM-JJ`, ou chaine vide si aucune |
 | `prochaine_action` | phrase libre, vide autorise. Ne sert que si le projet n'a aucune tache ouverte : sinon la prochaine action est deduite, c'est la tache ouverte la plus prioritaire (a priorite egale, la premiere de la liste) |
 | `dossier` | chemin absolu du dossier de travail du projet, facultatif. Sert uniquement a ouvrir une session Claude Code au bon endroit depuis le bouton « Deleguer » ; rien n'y est jamais lu ni ecrit |
+| `diffuse` | booleen, `true` par defaut. A `false`, le projet sort des deux canaux epures, « Ma semaine » et la liste republiee dans la conversation a soi-meme. Il reste entierement visible dans le portefeuille, avec ses relances et ses estimations de delegation : ce reglage allege deux vues, il ne masque aucun travail. Le rapprochement avec la liste WhatsApp continue de le voir, sans quoi une ligne ecrite a la main a son sujet serait proposee a la creation en doublon |
 | `jira` | reference de ticket dans l'outil de suivi de l'employeur, renseignee uniquement pour un projet `domaine: pro` |
 | `dernier_n` | numero de tache le plus haut jamais attribue dans ce projet, ne jamais le faire descendre |
 | `taches` | liste des taches, voir plus bas |

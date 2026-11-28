@@ -279,7 +279,17 @@ Toutes ecrivent dans les memes fichiers de `data/projects/` et `data/people.md`.
    d'URL `claude://code/new?q=...&folder=...` de l'application de bureau (et non
    `claude-cli://`, qui ouvrirait un terminal) ; il est mis
    en avant au-dela de 50 % de delegabilite. Le champ facultatif `dossier` d'un projet, saisi
-   dans son tiroir, fait ouvrir cette session directement dans le bon repertoire. Seules les taches
+   dans son tiroir, fait ouvrir cette session directement dans le bon repertoire.
+
+   Un projet peut etre retire des deux canaux epures, « Ma semaine » et la liste republiee
+   dans la conversation a soi-meme, par la bascule ronde de sa ligne ou par le champ « Canaux
+   epures » de son tiroir (`diffuse`, vrai par defaut). Il reste alors entierement dans le
+   portefeuille, avec ses relances et ses estimations de delegation, et porte la mention
+   « hors canaux » : ce reglage allege deux vues, il ne masque aucun travail. Le
+   rapprochement avec la liste WhatsApp continue de le voir, sans quoi une ligne ecrite a la
+   main a son sujet serait proposee a la creation en doublon.
+
+   Seules les taches
    ouvertes sont soumises au modele, et une reference absente de cette liste est ecartee a la
    relecture : le panneau ne peut pas afficher un travail qui n'existe pas. Le resultat est
    garde tant que le portefeuille ne change pas, et deux demandes simultanees partagent un

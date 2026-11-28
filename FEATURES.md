@@ -1344,3 +1344,45 @@ Le test qui verifiait le plafond le comparait a `semaine.MAX`, donc passait quel
 sa valeur. La valeur attendue est maintenant ecrite en clair a cote.
 
 Verifie par un vrai appel : dix taches rendues, avec leur part delegable a l'IA.
+
+## Iteration 48 : retirer un projet des deux canaux epures
+
+« Ma semaine » et la liste republiee dans la conversation a soi-meme ne valent que par leur
+brievete. Sur un portefeuille de soixante taches, certains projets n'ont rien a y faire sans
+pour autant meriter d'etre mis en pause ou supprimes.
+
+Un projet porte donc `diffuse`, vrai par defaut. Mis a faux, il sort de ces deux canaux et de
+rien d'autre : ses taches restent entierement dans le portefeuille, avec leurs relances, leurs
+estimations de delegation et leur bouton de delegation. Le reglage allege deux vues, il ne
+masque pas de travail.
+
+### La dissymetrie, qui est le vrai sujet
+
+Le filtre regit ce qui **sort** vers ces canaux, jamais ce a quoi on compare ce qui **entre**.
+Le rapprochement avec la liste WhatsApp continue de voir tout le portefeuille. L'oublier
+n'aurait rien casse visiblement : une ligne ecrite a la main au sujet d'un projet retire
+n'aurait simplement correspondu a aucune tache connue, aurait ete proposee a la creation, et
+le proprietaire se serait retrouve avec un doublon de sa propre tache. Un test garde cette
+asymetrie des deux cotes.
+
+Le filtre est applique dans `semaine.tachesPourPrompt`, que les deux canaux partagent : un
+seul endroit, donc aucun risque qu'ils divergent. Il agit avant le calcul de l'empreinte, si
+bien que basculer un projet fait recalculer le classement comme n'importe quelle modification.
+
+### Lecture tolerante
+
+`store.diffuse` compare a `false`, pas a la verite de la valeur. Un fichier ecrit avant
+l'existence de ce champ n'en porte aucun : tester sa verite aurait retire d'un coup tous les
+projets existants. Seul un `diffuse: false` explicite retire un projet.
+
+Le champ est le premier booleen du modele. `champsInvalides` refusait tout ce qui n'etait pas
+une chaine, et refuse maintenant aussi une chaine deguisee : `'false'` serait vrai a l'usage
+et retirerait le projet de l'inverse de ce qui a ete demande.
+
+### Un defaut latent mis au jour
+
+Basculer un projet le depliait au passage. La cause n'etait pas dans le nouveau code : le
+`stopPropagation` des boutons de ligne vit sur le document, alors que l'ecouteur qui plie la
+ligne vit sur la ligne elle-meme, donc plus pres de la cible, et s'executait avant. Les autres
+boutons masquaient le defaut, « + » forcant l'ouverture de toute facon et les deux autres
+ouvrant un tiroir par-dessus. La garde est passee la ou elle devait etre, sur la ligne.
