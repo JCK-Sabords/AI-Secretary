@@ -1404,21 +1404,45 @@ proprietaire venait seulement de masquer, a chaque ouverture.
 
 Autrement dit, le systeme lisait son propre silence comme un signal du proprietaire.
 
-### La correction
+### La correction, et la bonne question
 
-Une tache d'un projet retire des canaux n'est jamais proposee a la suppression. Le filtre
-porte sur le resultat du rapprochement, pas sur la liste des taches ouvertes qui lui sert de
-reference : c'est la contrepartie exacte de la dissymetrie de l'iteration 48. Ces taches
-restent comparables a une ligne ecrite a la main, donc jamais proposees en doublon a la
-creation, mais leur absence de la liste publiee ne prouve plus rien.
+Le premier correctif ecartait toute tache masquee des suppressions proposees. Il reparait le
+defaut, mais payait trop cher : une tache masquee ne pouvait plus etre close en barrant sa
+ligne dans le fil.
 
-Le prix a payer est assume : une tache d'un projet retire ne peut plus etre close en barrant
-sa ligne dans le fil, puisqu'elle n'y figure plus. Elle se ferme au bouton croix du tableau de
-bord, qui reste le chemin principal.
+La bonne question n'est pas « cette tache est-elle masquee ? » mais « **qui** a ecrit la liste
+courante ? ». Si elle vient de nous, l'absence d'une tache masquee est notre propre fait et ne
+prouve rien. Si elle vient du proprietaire, il a barre la ligne lui-meme, et le geste compte,
+masquee ou pas. Retirer un projet des canaux ne lui enleve donc aucun geste : cela empeche
+seulement nos propres listes de parler a sa place.
+
+Le filtre porte sur le resultat du rapprochement, jamais sur la liste des taches ouvertes qui
+lui sert de reference : c'est la contrepartie exacte de la dissymetrie de l'iteration 48. Ces
+taches restent comparables a une ligne ecrite a la main, donc jamais proposees en doublon a la
+creation.
+
+### Reconnaitre nos propres messages
+
+Beeper ne dit pas qui a ecrit un message de cette conversation : nos envois et ceux du
+proprietaire partent du meme compte et arrivent avec le meme `deMoi`. L'identifiant rendu a
+l'envoi n'aide pas davantage, c'est un `pendingMessageID` provisoire, different de celui que
+la lecture renvoie. Le texte est donc le seul repere fiable.
+
+`liste-sortante.json` garde la signature des quatre dernieres listes reellement envoyees,
+normalisee comme le reste de l'appariement pour qu'une difference de casse ou d'espaces ne
+change pas l'auteur. Seul un envoi reel y entre, jamais un classement simplement calcule.
+L'ordre compte dans la comparaison : nous publions un classement, pas un ensemble.
+
+### Quand la question reste ouverte
+
+Sans aucun envoi memorise, par exemple sur une installation neuve ou apres la perte du cache,
+l'auteur est inconnu. C'est alors l'hypothese prudente qui s'applique : ecarter. Une tache
+gardee a tort se referme d'un clic sur la croix, une tache supprimee a tort est perdue.
 
 ### Ce que les tests gardent
 
-Deux tests encadrent la correction, et le second compte autant que le premier : une tache d'un
-projet qui alimente toujours les canaux reste proposee a la suppression quand sa ligne
-disparait. Sans lui, le filtre pourrait devenir un parachute general et la synchro entrante ne
-servirait plus a rien, sans qu'aucun test ne s'en plaigne.
+Les trois tests qui comptent le plus sont ceux qui empechent le filtre de devenir un parachute
+general. Une tache masquee barree dans une liste du proprietaire est bien proposee. La meme
+liste, envoyee par le secretariat, ne prouve rien. Et dans notre propre liste, une tache
+diffusee disparue reste proposee, puisque notre filtre ne l'aurait pas touchee. Sans eux, la
+synchro entrante pourrait cesser de servir sans qu'aucun test ne s'en plaigne.

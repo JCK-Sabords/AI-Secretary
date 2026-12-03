@@ -142,8 +142,38 @@ function avecAlias(ouvertes, dataDir) {
   });
 }
 
-// Le fichier porte deux choses independantes : le classement en cours
-// (`empreinte` + `lignes`) et la memoire des libelles publies (`publie`).
+// Signature des dernieres listes que le secretariat a lui-meme envoyees.
+//
+// Elle sert a une seule question, mais decisive pour la synchro entrante : la
+// derniere liste du fil vient-elle de nous, ou du proprietaire ? Une ligne
+// disparue n'a pas le meme sens dans les deux cas. Si la liste est la notre, son
+// absence peut venir de notre propre filtre, et ne prouve rien. Si elle vient du
+// proprietaire, elle prouve qu'il a barre la ligne.
+//
+// Beeper ne repond pas a cette question : les deux messages partent du meme
+// compte et arrivent avec le meme `deMoi`, et l'identifiant rendu a l'envoi est
+// provisoire (`pendingMessageID`), different de celui que la lecture renvoie. Le
+// texte est donc le seul repere fiable.
+const MEMOIRE_ENVOIS = 4;
+
+function signature(libelles) {
+  return (libelles || []).map((l) => liste.normaliser(l)).join('|');
+}
+
+// true : cette liste est un message que nous avons envoye. false : elle vient du
+// proprietaire. null : aucun envoi memorise, la question reste ouverte, et
+// l'appelant doit alors prendre l'hypothese la plus prudente.
+function listeEnvoyeeParNous(dataDir, lignes) {
+  const cache = lireCache(dataDir);
+  const envoyees = (cache && cache.envoyees) || [];
+  if (envoyees.length === 0) return null;
+  const s = signature(lignes);
+  return envoyees.some((e) => signature(e) === s);
+}
+
+// Le fichier porte trois choses independantes : le classement en cours
+// (`empreinte` + `lignes`), la memoire des libelles publies (`publie`) et la
+// signature des listes envoyees (`envoyees`).
 // L'une peut exister sans l'autre, et exiger les deux faisait perdre tous les
 // alias sur une installation ou la liste avait ete publiee avant le premier
 // classement mis en cache. Chaque champ est donc normalise separement.
@@ -155,7 +185,8 @@ function lireCache(dataDir) {
       empreinte: typeof o.empreinte === 'string' ? o.empreinte : '',
       calculeLe: typeof o.calculeLe === 'string' ? o.calculeLe : '',
       lignes: Array.isArray(o.lignes) ? o.lignes : null,
-      publie: Array.isArray(o.publie) ? o.publie : []
+      publie: Array.isArray(o.publie) ? o.publie : [],
+      envoyees: Array.isArray(o.envoyees) ? o.envoyees.filter(Array.isArray) : []
     };
   } catch (e) {
     return null;
@@ -187,7 +218,13 @@ function memoriserPublication(dataDir, lignes) {
     connus.add(cle);
     publie.push({ref: l.ref, libelle: l.libelle});
   });
-  ecrireCache(dataDir, Object.assign({}, cache, {publie}));
+  // Seules les listes reellement envoyees sont memorisees ici, jamais un
+  // classement simplement calcule : c'est ce qui permet a la synchro entrante de
+  // reconnaitre nos propres messages dans le fil.
+  const envoyees = [lignes.map((l) => l.libelle)]
+    .concat((cache.envoyees || []).filter(Array.isArray))
+    .slice(0, MEMOIRE_ENVOIS);
+  ecrireCache(dataDir, Object.assign({}, cache, {publie, envoyees}));
 }
 
 function extraireJson(sortie) {
@@ -402,4 +439,5 @@ function armer(ctx, options) {
 module.exports = {construirePrompt, interpreter, raccourcir, rendreMessage,
   planifierPublication, differerPublication, DELAI_PUBLICATION_MS, SUSPENSION_MAX_MS,
   preparer, publier, refsDeLaDerniereListe, empreinte, extraireJson,
-  aliasPublies, avecAlias, memoriserPublication, MOTS_MAX, FICHIER};
+  aliasPublies, avecAlias, memoriserPublication, listeEnvoyeeParNous, signature,
+  MEMOIRE_ENVOIS, MOTS_MAX, FICHIER};

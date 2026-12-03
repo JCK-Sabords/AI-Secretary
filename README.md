@@ -288,8 +288,10 @@ Toutes ecrivent dans les memes fichiers de `data/projects/` et `data/people.md`.
    « hors canaux » : ce reglage allege deux vues, il ne masque aucun travail. Le
    rapprochement avec la liste WhatsApp continue de le voir, sans quoi une ligne ecrite a la
    main a son sujet serait proposee a la creation en doublon. Ses taches ne sont en revanche
-   jamais proposees a la suppression : leur absence de la liste republiee vient du retrait du
-   projet, pas d'un travail fait.
+   pas proposees a la suppression quand elles disparaissent d'une liste publiee par le
+   secretariat : cette absence vient du retrait du projet, pas d'un travail fait. Barrer la
+   ligne d'une tache masquee dans une liste ecrite a la main continue de la proposer, le
+   secretariat reconnaissant ses propres messages a leur texte.
 
    Seules les taches
    ouvertes sont soumises au modele, et une reference absente de cette liste est ecartee a la

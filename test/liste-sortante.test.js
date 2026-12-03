@@ -519,3 +519,47 @@ test('le corps de /api/liste-sortante/differer est valide', async () => {
   assert.strictEqual(bon.status, 200);
   assert.strictEqual(bon.json.suspendu, false);
 });
+
+/* ---------- qui a ecrit la derniere liste ---------- */
+
+// Beeper ne repond pas a cette question : nos messages et ceux du proprietaire
+// partent du meme compte, avec le meme `deMoi`, et l'identifiant rendu a l'envoi
+// est provisoire. Le texte est le seul repere, d'ou cette memoire.
+test('listeEnvoyeeParNous reconnait nos propres listes, et seulement elles', () => {
+  const ctx = contexte([]);
+  // Aucun envoi memorise : la question reste ouverte, et elle doit le dire
+  // plutot que de repondre « non », qui ferait croire a une liste du
+  // proprietaire et autoriserait des suppressions sur une base inconnue.
+  assert.strictEqual(sortante.listeEnvoyeeParNous(ctx.dataDir, ['a', 'b']), null);
+
+  sortante.memoriserPublication(ctx.dataDir, [
+    {ref: 'RE1', libelle: 'Relancer le prestataire'},
+    {ref: 'RE2', libelle: 'Passer PSPO 2'}
+  ]);
+  assert.strictEqual(
+    sortante.listeEnvoyeeParNous(ctx.dataDir, ['Relancer le prestataire', 'Passer PSPO 2']), true);
+  // La comparaison passe par la normalisation : WhatsApp et Beeper peuvent
+  // rendre la casse ou les espaces autrement sans changer l'auteur du message.
+  assert.strictEqual(
+    sortante.listeEnvoyeeParNous(ctx.dataDir, ['relancer  le prestataire', 'PASSER PSPO 2']), true);
+  // Une ligne en plus, et ce n'est plus notre message : c'est le proprietaire
+  // qui a repris la liste a son compte.
+  assert.strictEqual(sortante.listeEnvoyeeParNous(ctx.dataDir,
+    ['Relancer le prestataire', 'Passer PSPO 2', 'Organiser anniversaire']), false);
+  // L'ordre compte aussi : nous publions un classement, pas un ensemble.
+  assert.strictEqual(
+    sortante.listeEnvoyeeParNous(ctx.dataDir, ['Passer PSPO 2', 'Relancer le prestataire']), false);
+});
+
+// Un classement calcule mais non envoye ne doit pas se faire passer pour un
+// message du fil : seul un envoi reel est memorise.
+test('listeEnvoyeeParNous garde les dernieres listes envoyees, bornees', () => {
+  const ctx = contexte([]);
+  for (let i = 1; i <= 7; i++) {
+    sortante.memoriserPublication(ctx.dataDir, [{ref: 'RE1', libelle: 'liste ' + i}]);
+  }
+  assert.strictEqual(sortante.listeEnvoyeeParNous(ctx.dataDir, ['liste 7']), true);
+  assert.strictEqual(sortante.listeEnvoyeeParNous(ctx.dataDir, ['liste 4']), true);
+  assert.strictEqual(sortante.listeEnvoyeeParNous(ctx.dataDir, ['liste 3']), false,
+    'au-dela de MEMOIRE_ENVOIS, le fichier ne grossit pas indefiniment');
+});

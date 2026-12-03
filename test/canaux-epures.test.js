@@ -161,7 +161,11 @@ function ul(lignes) {
 // comme une disparition, donc comme un travail fait. A chaque ouverture du
 // tableau de bord, le proprietaire se voyait proposer la suppression des taches
 // qu'il venait seulement de masquer.
-test('une tache d un projet retire n est jamais proposee a la suppression', async () => {
+//
+// Aucun envoi n'est memorise ici : l'auteur de la liste courante est donc
+// inconnu, et c'est l'hypothese prudente qui s'applique. Une tache gardee a tort
+// se referme d'un clic, une tache supprimee a tort est perdue.
+test('auteur inconnu : une tache masquee disparue n est pas proposee', async () => {
   const ctx = contexte([
     projet({id: 'tu', prefixe: 'TU', titre: 'Tu', diffuse: false, dernier_n: 1,
       taches: [tache({n: 1, titre: 'Relire le bail du local'})]}),
@@ -198,4 +202,81 @@ test('une tache d un projet diffuse reste proposee a la suppression', async () =
 
   const r = await lancement2.analyser(ctx);
   assert.deepStrictEqual(r.aRetirer.map((x) => x.ref), ['VU1']);
+});
+
+/* ---------- barrer une ligne reste un geste du proprietaire ---------- */
+
+const sortante = require('../server/liste-sortante');
+
+function portefeuille() {
+  return [
+    projet({id: 'vu', prefixe: 'VU', titre: 'Vu', dernier_n: 3, taches: [
+      tache({n: 1, titre: 'Passer PSPO 2'}),
+      tache({n: 2, titre: 'Relancer le prestataire'}),
+      tache({n: 3, titre: 'Preparer la plaquette'})
+    ]}),
+    projet({id: 'tu', prefixe: 'TU', titre: 'Tu', diffuse: false, dernier_n: 1,
+      taches: [tache({n: 1, titre: 'Relire le bail du local'})]})
+  ];
+}
+
+const AVANT = ['Passer PSPO 2', 'Relancer le prestataire', 'Preparer la plaquette',
+  'Relire le bail du local'];
+
+// Le cas que le filtre doit laisser passer. La tache masquee disparait d'une
+// liste ecrite par le proprietaire : il l'a barree lui-meme, et retirer un
+// projet des canaux ne doit pas lui enlever ce geste.
+test('une tache masquee barree dans une liste du proprietaire est bien proposee', async () => {
+  const ctx = contexte(portefeuille());
+  // Notre dernier envoi connu est un autre message : la liste courante n'est
+  // donc pas la notre.
+  sortante.memoriserPublication(ctx.dataDir, [
+    {ref: 'VU1', libelle: 'Passer PSPO 2'},
+    {ref: 'VU2', libelle: 'Relancer le prestataire'}
+  ]);
+  ctx.lireMessages = messages([
+    {texte: ul(['Passer PSPO 2', 'Relancer le prestataire', 'Preparer la plaquette'])},
+    {texte: ul(AVANT)}
+  ]);
+
+  const r = await lancement2.analyser(ctx);
+  assert.deepStrictEqual(r.aRetirer.map((x) => x.ref), ['TU1']);
+});
+
+// Le meme texte, mais c'est nous qui l'avons envoye : l'absence de la tache
+// masquee vient de notre filtre, elle ne prouve rien.
+test('la meme liste, envoyee par le secretariat, ne prouve rien', async () => {
+  const ctx = contexte(portefeuille());
+  sortante.memoriserPublication(ctx.dataDir, [
+    {ref: 'VU1', libelle: 'Passer PSPO 2'},
+    {ref: 'VU2', libelle: 'Relancer le prestataire'},
+    {ref: 'VU3', libelle: 'Preparer la plaquette'}
+  ]);
+  ctx.lireMessages = messages([
+    {texte: ul(['Passer PSPO 2', 'Relancer le prestataire', 'Preparer la plaquette'])},
+    {texte: ul(AVANT)}
+  ]);
+
+  const r = await lancement2.analyser(ctx);
+  assert.deepStrictEqual(r.aRetirer.map((x) => x.ref), [],
+    'notre propre silence ne vaut pas un geste du proprietaire');
+});
+
+// Une tache d'un projet qui alimente toujours les canaux disparait de notre
+// propre liste : la seule explication est que le proprietaire l'a barree, car
+// notre filtre ne la toucherait pas. Elle reste donc proposee.
+test('dans notre propre liste, une tache diffusee disparue reste proposee', async () => {
+  const ctx = contexte(portefeuille());
+  sortante.memoriserPublication(ctx.dataDir, [
+    {ref: 'VU1', libelle: 'Passer PSPO 2'},
+    {ref: 'VU2', libelle: 'Relancer le prestataire'},
+    {ref: 'TU1', libelle: 'Relire le bail du local'}
+  ]);
+  ctx.lireMessages = messages([
+    {texte: ul(['Passer PSPO 2', 'Relancer le prestataire', 'Relire le bail du local'])},
+    {texte: ul(AVANT)}
+  ]);
+
+  const r = await lancement2.analyser(ctx);
+  assert.deepStrictEqual(r.aRetirer.map((x) => x.ref), ['VU3']);
 });

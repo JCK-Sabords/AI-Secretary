@@ -119,20 +119,32 @@ async function analyser(ctx, opts) {
   // comparaison textuelle proposerait de supprimer presque tout au premier
   // message publie (voir liste.tachesDisparues).
   //
-  // Une tache d'un projet retire des canaux epures n'est jamais proposee a la
-  // suppression. Sa disparition d'une liste a l'autre vient de nous : des qu'un
-  // projet quitte les canaux, le secretariat republie la liste amputee de ses
-  // taches. Les compter comme disparues reviendrait a lire notre propre silence
-  // comme un travail fait par le proprietaire, et chaque retrait de projet
-  // proposerait de supprimer les taches qu'on venait seulement de masquer.
+  // Reste a savoir ce qu'une disparition prouve, et cela depend de qui a ecrit
+  // la liste courante.
   //
-  // C'est la contrepartie exacte du fait que `tachesOuvertes` ne filtre pas :
-  // ces taches restent comparables a une ligne ecrite a la main, donc jamais
-  // proposees en doublon a la creation, mais leur absence de la liste publiee
-  // ne prouve plus rien.
+  // Si elle vient de nous, l'absence d'une tache peut etre notre propre fait :
+  // des qu'un projet quitte les canaux epures, le secretariat republie la liste
+  // amputee de ses taches. La compter comme disparue reviendrait a lire notre
+  // silence comme un travail fait, et chaque retrait de projet proposerait de
+  // supprimer les taches qu'on venait seulement de masquer. Ces taches sont
+  // donc ecartees, et c'est la contrepartie exacte du fait que
+  // `tachesOuvertes` ne filtre pas : elles restent comparables a une ligne
+  // ecrite a la main, donc jamais proposees en doublon a la creation, mais leur
+  // absence de notre propre liste ne prouve plus rien.
+  //
+  // Si la liste vient du proprietaire, toute disparition compte, y compris celle
+  // d'une tache masquee : il a barre la ligne lui-meme. Retirer un projet des
+  // canaux ne lui enleve donc pas le geste de barrer une ligne, cela empeche
+  // seulement nos propres listes de parler a sa place.
+  //
+  // Quand la question reste ouverte, faute d'envoi memorise, on prend
+  // l'hypothese la plus prudente : ecarter. Une tache gardee a tort se referme
+  // d'un clic sur la croix, une tache supprimee a tort est perdue.
+  const notreListe = sortante.listeEnvoyeeParNous(ctx.dataDir, courante.lignes);
+  const ecarterLesMasquees = notreListe !== false;
   const aRetirer = (precedente
     ? liste.tachesDisparues(precedente.lignes, courante.lignes, ouvertes)
-      .filter((d) => store.diffuse(d.projet))
+      .filter((d) => !ecarterLesMasquees || store.diffuse(d.projet))
     : []).map((d) => ({
       ref: store.refOf(d.projet, d.tache),
       titre: d.tache.titre,
