@@ -118,8 +118,21 @@ async function analyser(ctx, opts) {
   // avec des libelles courts qui ne ressemblent pas au texte manuscrit. Une
   // comparaison textuelle proposerait de supprimer presque tout au premier
   // message publie (voir liste.tachesDisparues).
+  //
+  // Une tache d'un projet retire des canaux epures n'est jamais proposee a la
+  // suppression. Sa disparition d'une liste a l'autre vient de nous : des qu'un
+  // projet quitte les canaux, le secretariat republie la liste amputee de ses
+  // taches. Les compter comme disparues reviendrait a lire notre propre silence
+  // comme un travail fait par le proprietaire, et chaque retrait de projet
+  // proposerait de supprimer les taches qu'on venait seulement de masquer.
+  //
+  // C'est la contrepartie exacte du fait que `tachesOuvertes` ne filtre pas :
+  // ces taches restent comparables a une ligne ecrite a la main, donc jamais
+  // proposees en doublon a la creation, mais leur absence de la liste publiee
+  // ne prouve plus rien.
   const aRetirer = (precedente
     ? liste.tachesDisparues(precedente.lignes, courante.lignes, ouvertes)
+      .filter((d) => store.diffuse(d.projet))
     : []).map((d) => ({
       ref: store.refOf(d.projet, d.tache),
       titre: d.tache.titre,

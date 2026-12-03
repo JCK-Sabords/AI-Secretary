@@ -125,3 +125,77 @@ test('le reglage survit a l ecriture puis a la relecture du fichier', () => {
   assert.strictEqual(relu.diffuse, false);
   assert.strictEqual(store.diffuse(relu), false);
 });
+
+/* ---------- le piege du retour : ne pas lire notre silence comme un travail fait ---------- */
+
+const fsR = require('node:fs');
+const repo = require('../server/repo');
+const lancement2 = require('../server/lancement');
+
+const CHAT = '!fil:beeper.local';
+
+function contexte(projets) {
+  const root = fsR.mkdtempSync(path.join(os.tmpdir(), 'canaux-analyse-'));
+  const dataDir = path.join(root, 'data');
+  const projectsDir = path.join(dataDir, 'projects');
+  fsR.mkdirSync(projectsDir, {recursive: true});
+  fsR.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify(
+    {proprietaire: 'Alex', filNoteASoiMeme: '', filTachesWhatsApp: CHAT}));
+  projets.forEach((p) => repo.saveProject(projectsDir, p));
+  return {root, dataDir, projectsDir};
+}
+
+function messages(liste) {
+  return async () => liste.map((m, i) => Object.assign({
+    id: String(100 - i), timestamp: '2026-11-2' + (9 - i) + 'T10:00:00.000Z',
+    type: 'TEXT', deMoi: true, supprime: false
+  }, m));
+}
+
+function ul(lignes) {
+  return '<ul>' + lignes.map((l) => '<li>' + l + '</li>').join('') + '</ul>';
+}
+
+// Le defaut que ce test garde : retirer un projet des canaux amputait la liste
+// republiee de ses taches, et le rapprochement suivant lisait cette absence
+// comme une disparition, donc comme un travail fait. A chaque ouverture du
+// tableau de bord, le proprietaire se voyait proposer la suppression des taches
+// qu'il venait seulement de masquer.
+test('une tache d un projet retire n est jamais proposee a la suppression', async () => {
+  const ctx = contexte([
+    projet({id: 'tu', prefixe: 'TU', titre: 'Tu', diffuse: false, dernier_n: 1,
+      taches: [tache({n: 1, titre: 'Relire le bail du local'})]}),
+    projet({id: 'vu', prefixe: 'VU', titre: 'Vu', dernier_n: 1,
+      taches: [tache({n: 1, titre: 'Passer PSPO 2'})]})
+  ]);
+  // La liste courante est celle que le secretariat vient de republier : elle ne
+  // porte plus la tache du projet masque.
+  ctx.lireMessages = messages([
+    {texte: ul(['Passer PSPO 2', 'vendre BTC', 'Organiser anniversaire'])},
+    {texte: ul(['Passer PSPO 2', 'Relire le bail du local', 'vendre BTC',
+      'Organiser anniversaire'])}
+  ]);
+
+  const r = await lancement2.analyser(ctx);
+  assert.strictEqual(r.actif, true);
+  assert.deepStrictEqual(r.aRetirer.map((x) => x.ref), [],
+    'la tache masquee a disparu de la liste parce que nous avons cesse de la publier');
+});
+
+// Le filtre ne doit pas devenir un parachute general : une tache d'un projet qui
+// alimente toujours les canaux reste proposee a la suppression quand sa ligne
+// disparait, sinon la synchro entrante ne servirait plus a rien.
+test('une tache d un projet diffuse reste proposee a la suppression', async () => {
+  const ctx = contexte([
+    projet({id: 'vu', prefixe: 'VU', titre: 'Vu', dernier_n: 1,
+      taches: [tache({n: 1, titre: 'Relire le bail du local'})]})
+  ]);
+  ctx.lireMessages = messages([
+    {texte: ul(['Passer PSPO 2', 'vendre BTC', 'Organiser anniversaire'])},
+    {texte: ul(['Passer PSPO 2', 'Relire le bail du local', 'vendre BTC',
+      'Organiser anniversaire'])}
+  ]);
+
+  const r = await lancement2.analyser(ctx);
+  assert.deepStrictEqual(r.aRetirer.map((x) => x.ref), ['VU1']);
+});

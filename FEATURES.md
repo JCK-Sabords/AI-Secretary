@@ -1386,3 +1386,39 @@ Basculer un projet le depliait au passage. La cause n'etait pas dans le nouveau 
 ligne vit sur la ligne elle-meme, donc plus pres de la cible, et s'executait avant. Les autres
 boutons masquaient le defaut, « + » forcant l'ouverture de toute facon et les deux autres
 ouvrant un tiroir par-dessus. La garde est passee la ou elle devait etre, sur la ligne.
+
+## Iteration 49 : ne pas lire notre propre silence comme un travail fait
+
+Retirer un projet des canaux epures faisait disparaitre ses taches du portefeuille a
+l'ouverture suivante du tableau de bord. Le defaut etait une consequence directe de
+l'iteration precedente, et il etait grave : le reglage promettait de ne rien masquer, il
+supprimait.
+
+### L'enchainement
+
+Le rapprochement entrant deduit « tache faite » d'une ligne presente dans une liste du fil et
+absente de la suivante. Des qu'un projet quitte les canaux, le secretariat republie lui-meme
+la liste amputee de ses taches. La liste precedente les portait, la nouvelle non : le
+rapprochement concluait a une disparition, et proposait la suppression des taches que le
+proprietaire venait seulement de masquer, a chaque ouverture.
+
+Autrement dit, le systeme lisait son propre silence comme un signal du proprietaire.
+
+### La correction
+
+Une tache d'un projet retire des canaux n'est jamais proposee a la suppression. Le filtre
+porte sur le resultat du rapprochement, pas sur la liste des taches ouvertes qui lui sert de
+reference : c'est la contrepartie exacte de la dissymetrie de l'iteration 48. Ces taches
+restent comparables a une ligne ecrite a la main, donc jamais proposees en doublon a la
+creation, mais leur absence de la liste publiee ne prouve plus rien.
+
+Le prix a payer est assume : une tache d'un projet retire ne peut plus etre close en barrant
+sa ligne dans le fil, puisqu'elle n'y figure plus. Elle se ferme au bouton croix du tableau de
+bord, qui reste le chemin principal.
+
+### Ce que les tests gardent
+
+Deux tests encadrent la correction, et le second compte autant que le premier : une tache d'un
+projet qui alimente toujours les canaux reste proposee a la suppression quand sa ligne
+disparait. Sans lui, le filtre pourrait devenir un parachute general et la synchro entrante ne
+servirait plus a rien, sans qu'aucun test ne s'en plaigne.
