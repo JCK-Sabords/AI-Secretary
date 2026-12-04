@@ -63,7 +63,7 @@ test('raccourcir ramene un intitule a huit mots au plus', () => {
 test('rendreMessage rend une liste a puces, une tache par ligne', () => {
   assert.strictEqual(
     sortante.rendreMessage([{ref: 'TO1', libelle: 'Refaire site'}, {ref: 'AU1', libelle: 'PSPO 2'}]),
-    '- Refaire site\n- PSPO 2');
+    'AI\n- Refaire site\n- PSPO 2');
 });
 
 test('construirePrompt exige la liste complete et borne les libelles', () => {
@@ -185,7 +185,9 @@ test('publier envoie quand la conversation ne porte aucune liste', async () => {
   assert.strictEqual(r.envoye, true);
   assert.strictEqual(envois.length, 1);
   assert.strictEqual(envois[0].chatID, CHAT, 'la destination vient de la configuration');
-  assert.strictEqual(envois[0].texte, '- Refaire site\n- Passer PSPO 2\n- Vendre or');
+  assert.strictEqual(envois[0].texte,
+    'AI\n- Refaire site\n- Passer PSPO 2\n- Vendre or',
+    'la premiere ligne marque l origine du message');
 });
 
 // Le garde-fou qui evite un message par heure pour rien.
@@ -248,7 +250,8 @@ test('publier envoie quand l ordre de priorite a change', async () => {
       '{"tache":"TO1","libelle":"Refaire le site"},{"tache":"TO2","libelle":"Passer PSPO 2"}]}'
   });
   assert.strictEqual(r.envoye, true);
-  assert.strictEqual(envois[0].texte, '- Vendre or\n- Refaire le site\n- Passer PSPO 2');
+  assert.strictEqual(envois[0].texte,
+    'AI\n- Vendre or\n- Refaire le site\n- Passer PSPO 2');
 });
 
 test('publier n envoie rien sans conversation configuree', async () => {
@@ -555,10 +558,10 @@ test('listeEnvoyeeParNous reconnait nos propres listes, et seulement elles', () 
 // message du fil : seul un envoi reel est memorise.
 test('listeEnvoyeeParNous garde les dernieres listes envoyees, bornees', () => {
   const ctx = contexte([]);
-  for (let i = 1; i <= 7; i++) {
+  for (let i = 1; i <= 15; i++) {
     sortante.memoriserPublication(ctx.dataDir, [{ref: 'RE1', libelle: 'liste ' + i}]);
   }
-  assert.strictEqual(sortante.listeEnvoyeeParNous(ctx.dataDir, ['liste 7']), true);
+  assert.strictEqual(sortante.listeEnvoyeeParNous(ctx.dataDir, ['liste 15']), true);
   assert.strictEqual(sortante.listeEnvoyeeParNous(ctx.dataDir, ['liste 4']), true);
   assert.strictEqual(sortante.listeEnvoyeeParNous(ctx.dataDir, ['liste 3']), false,
     'au-dela de MEMOIRE_ENVOIS, le fichier ne grossit pas indefiniment');

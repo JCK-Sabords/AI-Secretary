@@ -90,7 +90,8 @@ async function analyser(ctx, opts) {
   // seuls ceux qui sont effectivement une liste de taches.
   const listes = msgs
     .filter((m) => m.deMoi && !m.supprime)
-    .map((m) => ({id: m.id, timestamp: m.timestamp, lignes: liste.extraireListe(m.texte)}))
+    .map((m) => ({id: m.id, timestamp: m.timestamp, texte: m.texte,
+      lignes: liste.extraireListe(m.texte)}))
     .filter((m) => m.lignes !== null);
 
   if (listes.length === 0) return {actif: false, raison: 'aucune_liste'};
@@ -140,7 +141,8 @@ async function analyser(ctx, opts) {
   // Quand la question reste ouverte, faute d'envoi memorise, on prend
   // l'hypothese la plus prudente : ecarter. Une tache gardee a tort se referme
   // d'un clic sur la croix, une tache supprimee a tort est perdue.
-  const notreListe = sortante.listeEnvoyeeParNous(ctx.dataDir, courante.lignes);
+  const notreListe = sortante.listeEnvoyeeParNous(
+    ctx.dataDir, courante.lignes, courante.texte);
   const ecarterLesMasquees = notreListe !== false;
   const aRetirer = (precedente
     ? liste.tachesDisparues(precedente.lignes, courante.lignes, ouvertes)

@@ -106,11 +106,41 @@ function interpreter(reponse, taches) {
   return lignes;
 }
 
+// Marqueur d'origine, premiere ligne de tout message que le secretariat envoie
+// dans cette conversation. Il sert deux fois.
+//
+// Pour le proprietaire d'abord : son fil de notes melange ce qu'il ecrit et ce
+// que l'outil publie, et rien ne les distinguait a l'oeil.
+//
+// Pour le secretariat ensuite : il sait lire ses propres messages, ce que Beeper
+// ne lui dit pas. Le marqueur ne suffit pourtant pas a lui seul, parce qu'il
+// survit au copier-coller : une liste reprise et amputee par le proprietaire le
+// porterait encore. La signature du texte reste donc l'arbitre, le marqueur
+// tranchant le seul cas qu'elle ne couvre pas, celui ou aucun envoi n'est
+// memorise.
+//
+// Il est ignore de l'extraction : `extraireListe` ne retient que les lignes a
+// puce, dans la version HTML comme dans la version texte brut. Le marqueur ne
+// peut donc jamais etre pris pour une tache.
+const MARQUE = 'AI';
+
 // Le message tel qu'il part. Une puce par ligne, comme la liste que le
 // proprietaire tient lui-meme : Beeper convertit ce Markdown en liste a puces,
 // et la conversation garde un format unique dans les deux sens.
 function rendreMessage(lignes) {
-  return lignes.map((l) => '- ' + l.libelle).join('\n');
+  return [MARQUE].concat(lignes.map((l) => '- ' + l.libelle)).join('\n');
+}
+
+// Le message porte-t-il notre marqueur ? La comparaison porte sur la premiere
+// ligne non vide, balises retirees : Beeper rend le texte en HTML des qu'il
+// porte une mise en forme, et la marque peut arriver nue ou dans un paragraphe.
+function porteLaMarque(texte) {
+  const brut = String(texte == null ? '' : texte)
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(?:p|div|li|ul|ol|h[1-6])>/gi, '\n')
+    .replace(/<[^>]+>/g, '\n');
+  const premiere = brut.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '')[0];
+  return liste.normaliser(premiere) === liste.normaliser(MARQUE);
 }
 
 function empreinte(taches) {
@@ -154,21 +184,29 @@ function avecAlias(ouvertes, dataDir) {
 // compte et arrivent avec le meme `deMoi`, et l'identifiant rendu a l'envoi est
 // provisoire (`pendingMessageID`), different de celui que la lecture renvoie. Le
 // texte est donc le seul repere fiable.
-const MEMOIRE_ENVOIS = 4;
+const MEMOIRE_ENVOIS = 12;
 
 function signature(libelles) {
   return (libelles || []).map((l) => liste.normaliser(l)).join('|');
 }
 
 // true : cette liste est un message que nous avons envoye. false : elle vient du
-// proprietaire. null : aucun envoi memorise, la question reste ouverte, et
-// l'appelant doit alors prendre l'hypothese la plus prudente.
-function listeEnvoyeeParNous(dataDir, lignes) {
+// proprietaire. null : aucun envoi memorise et aucune marque, la question reste
+// ouverte, et l'appelant doit alors prendre l'hypothese la plus prudente.
+//
+// La signature passe avant le marqueur, et ce n'est pas un detail : le marqueur
+// survit au copier-coller. Un proprietaire qui reprend notre liste pour en
+// barrer une ligne produit un message marque, mais dont le texte ne correspond
+// plus a aucun envoi : c'est bien son geste, et il doit compter.
+function listeEnvoyeeParNous(dataDir, lignes, texte) {
   const cache = lireCache(dataDir);
   const envoyees = (cache && cache.envoyees) || [];
-  if (envoyees.length === 0) return null;
   const s = signature(lignes);
-  return envoyees.some((e) => signature(e) === s);
+  if (envoyees.some((e) => signature(e) === s)) return true;
+  if (envoyees.length > 0) return false;
+  // Aucun envoi memorise : installation neuve, ou cache perdu. Le marqueur est
+  // alors le seul indice, et il vaut mieux que rien.
+  return porteLaMarque(texte) ? true : null;
 }
 
 // Le fichier porte trois choses independantes : le classement en cours
@@ -440,4 +478,4 @@ module.exports = {construirePrompt, interpreter, raccourcir, rendreMessage,
   planifierPublication, differerPublication, DELAI_PUBLICATION_MS, SUSPENSION_MAX_MS,
   preparer, publier, refsDeLaDerniereListe, empreinte, extraireJson,
   aliasPublies, avecAlias, memoriserPublication, listeEnvoyeeParNous, signature,
-  MEMOIRE_ENVOIS, MOTS_MAX, FICHIER};
+  porteLaMarque, MARQUE, MEMOIRE_ENVOIS, MOTS_MAX, FICHIER};

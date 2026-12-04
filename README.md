@@ -250,7 +250,11 @@ Toutes ecrivent dans les memes fichiers de `data/projects/` et `data/people.md`.
 1bis. **Liste WhatsApp, sens retour** : toutes les heures, la tache planifiee
    `Secretariat - liste WhatsApp` (`npm run publier-liste`, `outils/publier-liste.js`) republie
    dans la conversation `filTachesWhatsApp` la liste complete des taches ouvertes, classee par
-   priorite, chacune en huit mots au plus, au format a puces de la liste manuscrite. Rien n'est
+   priorite, chacune en huit mots au plus, au format a puces de la liste manuscrite. Le message
+   porte « AI » en premiere ligne : la conversation melange les notes du proprietaire et les
+   publications de l'outil, et la marque les distingue a l'oeil comme pour le code. Elle est
+   ignoree de l'extraction, qui ne retient que les lignes a puce, et ne peut donc jamais etre
+   prise pour une tache. Rien n'est
    envoye si la liste deja presente designe les memes taches dans le meme ordre. Toute ecriture
    appliquee (suppression, renommage, changement de priorite, reordonnancement) programme aussi
    une republication, quinze secondes apres la derniere, de sorte qu'une rafale de
@@ -320,7 +324,10 @@ Toutes ecrivent dans les memes fichiers de `data/projects/` et `data/people.md`.
    bord compare la derniere liste de taches envoyee dans cette conversation a soi-meme avec la
    precedente, et avec le portefeuille. Une premiere fenetre propose de retirer les taches dont
    la ligne a disparu d'un message au suivant, donc faites (« OK » retire, « Retablir » garde,
-   et rien n'est ecrit avant ce clic). Une seconde propose d'ajouter les lignes qui ne
+   et rien n'est ecrit avant ce clic). Une tache d'un projet retire des canaux epures n'y figure
+   que si la liste courante vient du proprietaire : si c'est le secretariat qui l'a publiee,
+   l'absence est son propre fait et ne prouve rien. L'auteur est reconnu a la signature du texte
+   des douze derniers envois, et a defaut a la marque « AI ». Auteur indeterminable : on ecarte. Une seconde propose d'ajouter les lignes qui ne
    correspondent a aucune tache ouverte, chacune avec le projet devine par Claude, modifiable.
    Cette seconde fenetre s'affiche immediatement, avant la reponse de Claude, et ses listes
    deroulantes se remplissent quand elle arrive. Un bouton `+` ajoute une ligne, « Tout

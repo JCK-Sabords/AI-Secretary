@@ -1446,3 +1446,36 @@ general. Une tache masquee barree dans une liste du proprietaire est bien propos
 liste, envoyee par le secretariat, ne prouve rien. Et dans notre propre liste, une tache
 diffusee disparue reste proposee, puisque notre filtre ne l'aurait pas touchee. Sans eux, la
 synchro entrante pourrait cesser de servir sans qu'aucun test ne s'en plaigne.
+
+## Iteration 50 : « AI » en tete des messages du secretariat
+
+Le fil de notes melange ce que le proprietaire ecrit et ce que l'outil publie, et rien ne les
+distinguait, ni a l'oeil ni pour le code. Tout message envoye par le secretariat dans cette
+conversation porte desormais « AI » en premiere ligne.
+
+### Ce que la marque apporte au code
+
+L'iteration 49 devait deviner l'auteur de la derniere liste du fil a partir de son texte, faute
+de mieux : Beeper ne le dit pas, nos envois et ceux du proprietaire partant du meme compte avec
+le meme `deMoi`, et l'identifiant rendu a l'envoi est provisoire. La marque repond directement,
+et elle repond surtout dans le cas que la signature ne couvrait pas : installation neuve ou
+cache perdu, ou l'auteur restait inconnu et le rapprochement devait s'abstenir.
+
+### Pourquoi elle ne suffit pas, et ne peut pas devenir le seul critere
+
+La marque survit au copier-coller. Le proprietaire qui reprend notre liste pour en barrer une
+ligne produit un message encore marque, alors que le geste est le sien. La signature du texte
+reste donc l'arbitre : elle passe avant la marque, qui ne tranche que lorsqu'aucun envoi n'est
+memorise. Un test garde exactement ce cas, liste marquee mais amputee d'une ligne.
+
+La memoire des envois passe de quatre a douze listes. Elle sert maintenant a classer un message
+du fil, et non plus seulement a reconnaitre le dernier : douze couvre la profondeur reellement
+lue dans la conversation.
+
+### Le piege evite
+
+Si la marque etait extraite comme une ligne de liste, elle ne correspondrait a aucune tache, et
+chaque message publie proposerait de creer une tache « AI ». `extraireListe` ne retient que les
+lignes a puce, dans la version HTML comme dans la version texte brut : la marque est donc
+ignoree des deux cotes. Un test couvre les trois formes que Beeper peut rendre, marque nue,
+marque dans un paragraphe, et retour a la ligne en `<br>`.
